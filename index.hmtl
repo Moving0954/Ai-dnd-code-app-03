@@ -1,0 +1,4902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src https://openrouter.ai; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none';">
+  <title>Command Console (OpenRouter Free)</title>
+
+  <style>
+    :root {
+      --bg-app: #121212;
+      --bg-surface: #1f1f1f;
+      --bg-card: #181818;
+      --bg-input: #2b2b2b;
+      --bg-slot: #222;
+      --border-subtle: #333;
+      --border-input: #444;
+      --text-primary: #ffffff;
+      --text-muted: #bbb;
+      --text-dim: #888;
+      --accent-blue: #0b57d0;
+      --accent-green: #2e7d32;
+      --accent-red: #c62828;
+      --accent-amber: #f59e0b;
+      --accent-indigo: #283593;
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    button {
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    /* IN-VIEWPORT BEHIND-UI MEDIA LAYER (16:9 REAL DIMENSIONS REQUIRED BY IOS WEBKIT PiP) */
+    #pip-canvas,
+    #pip-video {
+      position: fixed;
+      bottom: 4px;
+      right: 4px;
+      width: 160px;
+      height: 90px;
+      opacity: 0.01;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* OPAQUE FOREGROUND UI LAYERS */
+    header,
+    #chat-container,
+    #input-container {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* TOP NAVIGATION BAR */
+    header {
+      background-color: var(--bg-surface);
+      padding: calc(10px + env(safe-area-inset-top)) 10px 10px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border-subtle);
+      gap: 6px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    header h1 {
+      font-size: 15px;
+      white-space: nowrap;
+    }
+
+    #wake-badge {
+      font-size: 10px;
+      padding: 3px 7px;
+      border-radius: 10px;
+      background-color: var(--accent-green);
+      color: var(--text-primary);
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    #wake-badge.idle {
+      background-color: #423215;
+      border-color: #b45309;
+      color: #fde68a;
+    }
+
+    #wake-badge.off {
+      background-color: var(--border-input);
+      color: var(--text-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .nav-btn {
+      background-color: var(--border-subtle);
+      color: var(--text-primary);
+      border: 1px solid transparent;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      white-space: nowrap;
+      transition: filter 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .nav-btn-sm {
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+
+    .pip-btn {
+      background-color: #1a3a5c;
+      border-color: #3b7dd8;
+      color: #90caf9;
+      font-weight: bold;
+    }
+
+    .pip-btn.is-active {
+      background-color: #1e4b7a;
+      box-shadow: 0 0 0 2px rgba(59, 125, 216, 0.55);
+      color: #ffffff;
+    }
+
+    .ledger-toggle-btn {
+      background-color: #163832;
+      border-color: #2e8b75;
+      color: #80cbc4;
+      font-weight: bold;
+    }
+
+    .ledger-toggle-btn.is-active {
+      box-shadow: 0 0 0 2px rgba(46, 139, 117, 0.55);
+      filter: brightness(1.18);
+    }
+
+    .notes-toggle-btn {
+      background-color: #4a3f1f;
+      border-color: #8a732a;
+      color: #ffe082;
+    }
+
+    .notes-toggle-btn.is-active {
+      box-shadow: 0 0 0 2px rgba(138, 115, 42, 0.55);
+      filter: brightness(1.18);
+    }
+
+    /* OVERLAY VISIBILITY */
+    .floating-popout,
+    #drawer,
+    #transcript-modal,
+    #consolidation-modal {
+      display: none;
+      flex-direction: column;
+    }
+
+    .is-open {
+      display: flex !important;
+    }
+
+    /* NON-BLOCKING TOAST BANNER */
+    #toast {
+      position: fixed;
+      top: calc(58px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      max-width: calc(100vw - 24px);
+      background-color: #262626;
+      color: var(--text-primary);
+      border: 1px solid #4a4a4a;
+      border-radius: var(--radius-md);
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+      z-index: 30;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      text-align: center;
+    }
+
+    #toast.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #toast.toast-success {
+      border-color: var(--accent-green);
+      background-color: #172b19;
+    }
+
+    #toast.toast-error {
+      border-color: var(--accent-red);
+      background-color: #311515;
+    }
+
+    /* FLOATING POP-OUT PANELS (NOTES & LEDGER) */
+    .floating-popout {
+      position: fixed;
+      top: calc(56px + env(safe-area-inset-top));
+      left: 10px;
+      right: 10px;
+      height: 38vh;
+      border-radius: var(--radius-lg);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.8);
+      z-index: 8;
+      overflow: hidden;
+    }
+
+    #notes-popout {
+      background-color: #1e1c16;
+      border: 1px solid #8a732a;
+    }
+
+    #ledger-popout {
+      background-color: #132220;
+      border: 1px solid #2e8b75;
+    }
+
+    .popout-header {
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .popout-header span {
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    #notes-popout .popout-header {
+      background-color: #2c281c;
+      border-bottom: 1px solid #4d4323;
+    }
+
+    #notes-popout .popout-header span {
+      color: #ffe082;
+    }
+
+    #ledger-popout .popout-header {
+      background-color: #19312d;
+      border-bottom: 1px solid #285950;
+    }
+
+    #ledger-popout .popout-header span {
+      color: #80cbc4;
+    }
+
+    /* 16px font-size prevents forced iOS Safari viewport zoom on focus */
+    .popout-textarea {
+      flex: 1;
+      width: 100%;
+      border: none;
+      padding: 10px 12px;
+      font-size: 16px;
+      line-height: 1.4;
+      resize: none;
+      outline: none;
+      overscroll-behavior: contain;
+    }
+
+    #notes-textarea {
+      background-color: #1e1c16;
+      color: #fff8e1;
+    }
+
+    #ledger-popout-textarea {
+      background-color: #132220;
+      color: #e0f2f1;
+    }
+
+    /* MAIN CHAT LOG DISPLAY */
+    #chat-container {
+      flex: 1;
+      background-color: var(--bg-app);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .message {
+      max-width: 85%;
+      padding: 12px;
+      border-radius: var(--radius-lg);
+      line-height: 1.45;
+      font-size: 15px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .user-message {
+      background-color: var(--accent-blue);
+      align-self: flex-end;
+    }
+
+    .user-message.ooc-message {
+      background-color: #4c1d95;
+      border: 1px solid #7c3aed;
+    }
+
+    .ai-message {
+      background-color: var(--bg-input);
+      align-self: flex-start;
+    }
+
+    .ai-message.ooc-message {
+      background-color: #211c30;
+      border: 1px solid #5b21b6;
+    }
+
+    .ooc-tag {
+      display: block;
+      width: fit-content;
+      font-size: 10px;
+      font-weight: bold;
+      letter-spacing: 0.04em;
+      padding: 2px 6px;
+      margin-bottom: 6px;
+      border-radius: 4px;
+      background-color: rgba(139, 92, 246, 0.28);
+      border: 1px solid rgba(167, 139, 250, 0.5);
+      color: #ddd6fe;
+    }
+
+    .error-message {
+      background-color: #2d1616;
+      border: 1px solid #7f2727;
+      color: #ffcdd2;
+      align-self: flex-start;
+    }
+
+    .model-tag,
+    .stream-status {
+      display: block;
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid #3d3d3d;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .model-tag {
+      color: #8e9aaf;
+    }
+
+    .stream-status {
+      color: var(--accent-amber);
+    }
+
+    .stream-status.no-border {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+    }
+
+    /* AUTO-EXPANDING SCROLLABLE INPUT BAR (SAFE-AREA AWARE) */
+    #input-container {
+      background-color: var(--bg-surface);
+      padding: 10px 12px max(12px, env(safe-area-inset-bottom)) 12px;
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    #ooc-btn {
+      background-color: #2a2a2e;
+      color: #c4b5fd;
+      border: 1px solid #4a4458;
+      height: 44px;
+      padding: 0 10px;
+      border-radius: var(--radius-md);
+      font-weight: bold;
+      font-size: 12px;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    #ooc-btn.is-active {
+      background-color: #5b21b6;
+      border-color: #a78bfa;
+      color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.45);
+    }
+
+    #user-input {
+      flex: 1;
+      background-color: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid var(--border-input);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      font-size: 16px;
+      line-height: 22px;
+      min-height: 44px;
+      max-height: 88px;
+      overflow-y: hidden;
+      resize: none;
+      outline: none;
+    }
+
+    #user-input.ooc-active {
+      border-color: #7c3aed;
+      background-color: #221d2e;
+    }
+
+    #send-btn {
+      background-color: var(--accent-blue);
+      color: var(--text-primary);
+      border: none;
+      height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-md);
+      font-weight: bold;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    #send-btn.ooc-mode {
+      background-color: #6d28d9;
+    }
+
+    #send-btn.cancel-mode {
+      background-color: var(--accent-red);
+    }
+
+    /* FULL-SCREEN DRAWER & MODAL SHARED LAYOUT */
+    .fullscreen-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: var(--bg-app);
+      padding: calc(16px + env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)) 16px;
+      overscroll-behavior: contain;
+    }
+
+    #drawer {
+      z-index: 15;
+      padding: 0;
+    }
+
+    .drawer-sticky-bar {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: calc(12px + env(safe-area-inset-top)) 16px 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .drawer-sticky-bar h2 {
+      font-size: 17px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 14px 16px max(24px, env(safe-area-inset-bottom)) 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .drawer-quick-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .drawer-quick-hint {
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .drawer-quick-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .quick-fold-btn {
+      background-color: #252525;
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+      gap: 8px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .section-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .section-summary,
+    .sub-summary {
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .section-summary::-webkit-details-marker,
+    .sub-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .section-summary {
+      padding: 12px 14px;
+      min-height: 46px;
+      background-color: rgba(255, 255, 255, 0.02);
+    }
+
+    .section-summary:hover,
+    .sub-summary:hover {
+      background-color: rgba(255, 255, 255, 0.045);
+    }
+
+    .section-summary:focus-visible,
+    .sub-summary:focus-visible {
+      outline: 2px solid var(--accent-blue);
+      outline-offset: -2px;
+    }
+
+    .summary-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .collapse-chevron {
+      display: inline-block;
+      font-size: 12px;
+      color: var(--text-dim);
+      transition: transform 0.16s ease, color 0.16s ease;
+      flex-shrink: 0;
+    }
+
+    details[open] > summary .collapse-chevron {
+      transform: rotate(90deg);
+      color: #93c5fd;
+    }
+
+    .section-title {
+      font-weight: bold;
+      font-size: 14px;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .section-badge {
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background-color: #252830;
+      border: 1px solid #363c48;
+      color: #cbd5e1;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .section-badge.badge-ok {
+      background-color: rgba(34, 197, 94, 0.12);
+      border-color: rgba(34, 197, 94, 0.4);
+      color: #bbf7d0;
+    }
+
+    .section-badge.badge-warn {
+      background-color: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+    }
+
+    .section-body {
+      padding: 12px;
+      border-top: 1px solid #2c2c2c;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sub-collapsible {
+      background-color: #1c1c1c;
+      border: 1px solid #323232;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .sub-summary {
+      padding: 9px 11px;
+      min-height: 38px;
+    }
+
+    .sub-summary-title {
+      font-weight: 600;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sub-body {
+      padding: 10px;
+      border-top: 1px solid #2b2b2b;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    label {
+      font-weight: bold;
+      font-size: 13px;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .label-spaced {
+      margin-top: 4px;
+    }
+
+    .sub-label {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: -6px;
+    }
+
+    .sub-label-top {
+      margin-top: 0;
+    }
+
+    textarea.doc-box,
+    input[type="password"],
+    input[type="text"] {
+      width: 100%;
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-input);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      font-size: 16px;
+    }
+
+    textarea.doc-box {
+      height: 130px;
+      resize: vertical;
+      line-height: 1.4;
+    }
+
+    .save-btn {
+      background-color: var(--accent-green);
+      color: var(--text-primary);
+      border: none;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      font-weight: bold;
+      font-size: 15px;
+    }
+
+    .save-btn-sm {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+
+    .slot-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .slot-card {
+      background-color: var(--bg-slot);
+      border: 1px solid #3a3a3a;
+      border-radius: var(--radius-sm);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      text-align: center;
+    }
+
+    .slot-title {
+      font-size: 11px;
+      color: #aaa;
+      white-space: pre-line;
+    }
+
+    .slot-btn {
+      background-color: var(--border-subtle);
+      color: var(--text-primary);
+      border: 1px solid #4a4a4a;
+      padding: 6px 4px;
+      border-radius: 4px;
+      font-size: 11px;
+      white-space: pre-line;
+    }
+
+    .slot-btn.save-action {
+      background-color: #1b5e20;
+      border-color: var(--accent-green);
+    }
+
+    .secondary-btn {
+      background-color: var(--accent-indigo);
+      color: var(--text-primary);
+      border: none;
+      padding: 10px;
+      border-radius: var(--radius-md);
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    .danger-btn {
+      background-color: var(--accent-red);
+      color: var(--text-primary);
+      border: none;
+      padding: 10px;
+      border-radius: var(--radius-md);
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+
+    /* FULL CHAT LOG & CONSOLIDATION DIFF MODALS */
+    #transcript-modal {
+      gap: 12px;
+      z-index: 20;
+    }
+
+    #consolidation-modal {
+      gap: 10px;
+      z-index: 22;
+    }
+
+    #transcript-text {
+      flex: 1;
+      width: 100%;
+      background-color: #1a1a1a;
+      color: #e0e0e0;
+      border: 1px solid var(--border-input);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.45;
+      resize: none;
+      overscroll-behavior: contain;
+    }
+
+    /* MEMORY CONSOLIDATION CONTROLS & DIFF VIEWER */
+    .consolidate-btn {
+      background-color: #124b58;
+      border: 1px solid #26a69a;
+      color: #e0f7fa;
+      padding: 11px;
+      border-radius: var(--radius-md);
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    .consolidate-btn.cancel-mode {
+      background-color: var(--accent-red);
+      border-color: #ef5350;
+      color: var(--text-primary);
+    }
+
+    .consolidate-status {
+      display: none;
+      font-size: 12px;
+      color: var(--accent-amber);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: pre-wrap;
+    }
+
+    .consolidate-status.is-visible {
+      display: block;
+    }
+
+    .consolidation-snapshot-box {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      background-color: #1e2329;
+      border: 1px solid #34404d;
+      border-radius: var(--radius-md);
+      padding: 10px;
+    }
+
+    .consolidation-snapshot-box.is-visible {
+      display: flex;
+    }
+
+    .consolidation-meta {
+      font-size: 12px;
+      color: #b0bec5;
+      line-height: 1.4;
+      white-space: pre-line;
+    }
+
+    .consolidation-btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .rollback-btn {
+      background-color: #4a2f18;
+      border: 1px solid #d97706;
+      color: #fde68a;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .rollback-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .diff-summary-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 24vh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .diff-stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      font-size: 12px;
+      color: #93c5fd;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .diff-badge {
+      background-color: #222b38;
+      border: 1px solid #364559;
+      padding: 2px 7px;
+      border-radius: 10px;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    .diff-badge.rolled-back {
+      background-color: #3f2813;
+      border-color: #d97706;
+      color: #fde68a;
+    }
+
+    .diff-notes-text {
+      font-size: 13px;
+      color: #e5e7eb;
+      line-height: 1.4;
+      white-space: pre-wrap;
+    }
+
+    .diff-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .diff-tab-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .diff-tab-btn {
+      background-color: #242424;
+      color: var(--text-muted);
+      border: 1px solid #3d3d3d;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .diff-tab-btn.is-active {
+      background-color: #1b3a57;
+      border-color: #3b82f6;
+      color: var(--text-primary);
+    }
+
+    #consolidation-diff-view {
+      flex: 1;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background-color: #15171c;
+      border: 1px solid var(--border-input);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .diff-line {
+      padding: 3px 8px;
+      border-radius: 4px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      display: flex;
+      gap: 8px;
+    }
+
+    .diff-prefix {
+      flex-shrink: 0;
+      width: 12px;
+      user-select: none;
+      font-weight: bold;
+    }
+
+    .diff-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .diff-same {
+      color: #9ca3af;
+    }
+
+    .diff-removed {
+      background-color: rgba(239, 68, 68, 0.14);
+      border-left: 3px solid #ef4444;
+      color: #fecaca;
+    }
+
+    .diff-added {
+      background-color: rgba(34, 197, 94, 0.14);
+      border-left: 3px solid #22c55e;
+      color: #bbf7d0;
+    }
+
+    .diff-word-del {
+      background-color: rgba(239, 68, 68, 0.4);
+      color: #ffffff;
+      border-radius: 3px;
+      padding: 0 2px;
+      text-decoration: line-through;
+    }
+
+    .diff-word-ins {
+      background-color: rgba(34, 197, 94, 0.4);
+      color: #ffffff;
+      border-radius: 3px;
+      padding: 0 2px;
+      font-weight: 600;
+    }
+
+    .diff-empty-notice {
+      padding: 20px 12px;
+      text-align: center;
+      color: var(--text-dim);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 14px;
+    }
+
+    .compare-panel {
+      background-color: #1c1f26;
+      border: 1px solid #333a47;
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      margin-bottom: 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #e5e7eb;
+    }
+
+    .compare-panel-title {
+      font-weight: bold;
+      font-size: 12px;
+      color: #93c5fd;
+      margin-bottom: 6px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #2d3542;
+    }
+
+    /* WAKE LOCK MODE SELECTOR & CONTEXT TOKEN BUDGET METER */
+    .wake-mode-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .wake-mode-btn {
+      background-color: #242424;
+      color: var(--text-muted);
+      border: 1px solid #3d3d3d;
+      padding: 8px 4px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .wake-mode-btn.is-active {
+      background-color: #1b4324;
+      border-color: var(--accent-green);
+      color: var(--text-primary);
+    }
+
+    .wake-mode-btn[data-wake-mode="off"].is-active {
+      background-color: #383838;
+      border-color: #666;
+    }
+
+    .token-total-badge {
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background-color: #222b38;
+      border: 1px solid #364559;
+      color: #e2e8f0;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .token-total-badge.badge-warn {
+      background-color: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+    }
+
+    .token-total-badge.badge-high {
+      background-color: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fecaca;
+    }
+
+    .token-meter-track {
+      width: 100%;
+      height: 10px;
+      background-color: #252830;
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      border: 1px solid #333842;
+    }
+
+    .token-seg {
+      height: 100%;
+      transition: width 0.2s ease;
+    }
+
+    .token-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .token-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background-color: #20232a;
+      border: 1px solid #323844;
+      border-radius: var(--radius-sm);
+      padding: 4px 8px;
+      font-size: 11px;
+      color: #d1d5db;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .token-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .token-advice {
+      font-size: 12px;
+      line-height: 1.35;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+    }
+
+    .token-advice.advice-ok {
+      background-color: rgba(46, 125, 50, 0.14);
+      border: 1px solid rgba(46, 125, 50, 0.4);
+      color: #a7f3d0;
+    }
+
+    .token-advice.advice-warn {
+      background-color: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+    }
+
+    .token-advice.advice-high {
+      background-color: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BEHIND-UI CANVAS + VIDEO FOR CROSS-PLATFORM PiP & BACKGROUND KEEP-ALIVE -->
+  <canvas id="pip-canvas" width="640" height="360" aria-hidden="true"></canvas>
+  <video id="pip-video" playsinline webkit-playsinline autopictureinpicture aria-hidden="true"></video>
+
+  <!-- TOP BAR -->
+  <header>
+    <div class="header-left">
+      <h1>Console</h1>
+      <button id="wake-badge" type="button" title="Cycle Screen Wake Lock timer">Awake: ∞</button>
+    </div>
+    <div class="header-actions">
+      <button id="pip-btn" class="nav-btn pip-btn" type="button" aria-expanded="false">PiP</button>
+      <button id="ledger-toggle-btn" class="nav-btn ledger-toggle-btn" type="button" aria-expanded="false">Ledger</button>
+      <button id="notes-toggle-btn" class="nav-btn notes-toggle-btn" type="button" aria-expanded="false">Notes</button>
+      <button id="drawer-toggle-btn" class="nav-btn" type="button">Files</button>
+    </div>
+  </header>
+
+  <!-- NON-BLOCKING STATUS TOAST -->
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- FLOATING POP-OUT LEDGER (Live-Synced with AI Payload & Auto-Saved) -->
+  <div id="ledger-popout" class="floating-popout">
+    <div class="popout-header">
+      <span>Character Ledger (AI-Synced • Live Editable)</span>
+      <button id="ledger-close-btn" class="nav-btn nav-btn-sm" type="button">Hide</button>
+    </div>
+    <textarea id="ledger-popout-textarea" class="popout-textarea" placeholder="Stats, HP, XP, gear, gold, and known NPCs/relationships..."></textarea>
+  </div>
+
+  <!-- FLOATING POP-OUT NOTES (Local Only, Private Scratchpad) -->
+  <div id="notes-popout" class="floating-popout">
+    <div class="popout-header">
+      <span>Session Notes (Auto-Saved Locally • Private)</span>
+      <button id="notes-close-btn" class="nav-btn nav-btn-sm" type="button">Hide</button>
+    </div>
+    <textarea id="notes-textarea" class="popout-textarea" placeholder="Tap here to jot down private reminders, theories, or scratch notes..."></textarea>
+  </div>
+
+  <!-- MAIN CHAT LOG DISPLAY -->
+  <div id="chat-container"></div>
+
+  <!-- AUTO-EXPANDING SCROLLABLE INPUT AREA (UP TO 3 LINES) -->
+  <div id="input-container">
+    <button id="ooc-btn" type="button" aria-pressed="false" title="Toggle Out-of-Character Mode (Summary &amp; Ledger stay unchanged)">OOC</button>
+    <textarea id="user-input" rows="1" placeholder="Enter command, function, or action..."></textarea>
+    <button id="send-btn" type="button">Send</button>
+  </div>
+
+  <!-- SETTINGS & SAVED DOCUMENTS DRAWER (FIXED TOP BAR + SCROLLABLE BODY) -->
+  <div id="drawer" class="fullscreen-overlay">
+    <div class="drawer-sticky-bar">
+      <h2>Saved Documents &amp; Setup</h2>
+      <div class="modal-actions">
+        <button id="drawer-top-save-btn" class="save-btn save-btn-sm" type="button">Save</button>
+        <button id="drawer-close-btn" class="nav-btn" type="button">Close</button>
+      </div>
+    </div>
+
+    <div class="drawer-body">
+      <div class="drawer-quick-bar">
+        <span class="drawer-quick-hint">Tap any header to expand or collapse</span>
+        <div class="drawer-quick-actions">
+          <button id="expand-all-btn" class="quick-fold-btn" type="button">Expand All</button>
+          <button id="collapse-all-btn" class="quick-fold-btn" type="button">Collapse All</button>
+        </div>
+      </div>
+
+      <!-- API, MODEL & WAKE LOCK SETTINGS -->
+      <details class="section-card" data-section="setup" open>
+        <summary class="section-summary">
+          <span class="summary-left">
+            <span class="collapse-chevron" aria-hidden="true">▸</span>
+            <span class="section-title">API, Model &amp; Wake Lock</span>
+          </span>
+          <span id="badge-setup" class="section-badge">Key Needed</span>
+        </summary>
+        <div class="section-body">
+          <label for="api-key-input">OpenRouter API Key (Sent via Bearer header):</label>
+          <input type="password" id="api-key-input" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-...">
+
+          <label for="model-id-input" class="label-spaced">Free OpenRouter Model ID (Locked to :free or openrouter/free):</label>
+          <span class="sub-label">Default: openrouter/free (sole entry). Any custom :free model falls back to openrouter/free.</span>
+          <input type="text" id="model-id-input" autocomplete="off" spellcheck="false" placeholder="openrouter/free">
+
+          <label class="label-spaced">No Screen Sleep Timer (Wake Lock):</label>
+          <span class="sub-label">Timed modes keep the screen awake while active/streaming and release after idle timeout.</span>
+          <div id="wake-mode-group" class="wake-mode-grid">
+            <button type="button" class="wake-mode-btn is-active" data-wake-mode="infinite">Infinite (∞)</button>
+            <button type="button" class="wake-mode-btn" data-wake-mode="90s">90s</button>
+            <button type="button" class="wake-mode-btn" data-wake-mode="30s">30s</button>
+            <button type="button" class="wake-mode-btn" data-wake-mode="off">Off</button>
+          </div>
+        </div>
+      </details>
+
+      <!-- RULESET DOCUMENT -->
+      <details class="section-card" data-section="ruleset">
+        <summary class="section-summary">
+          <span class="summary-left">
+            <span class="collapse-chevron" aria-hidden="true">▸</span>
+            <span class="section-title">Ruleset Document</span>
+          </span>
+          <span id="badge-ruleset" class="section-badge">~0 tok</span>
+        </summary>
+        <div class="section-body">
+          <span class="sub-label sub-label-top">Cached system instruction sent with every turn.</span>
+          <textarea class="doc-box" id="ruleset-input" aria-label="Ruleset Document" placeholder="Enter the permanent rules, functions, or instructions the AI must always follow..."></textarea>
+        </div>
+      </details>
+
+      <!-- SUMMARY DOCUMENT + COLLAPSIBLE AUTO/MANUAL BACKUPS -->
+      <details class="section-card" data-section="summary" data-doc-section="summary" open>
+        <summary class="section-summary">
+          <span class="summary-left">
+            <span class="collapse-chevron" aria-hidden="true">▸</span>
+            <span class="section-title">Saved Chat Summary</span>
+          </span>
+          <span id="badge-summary" class="section-badge">~0 tok</span>
+        </summary>
+        <div class="section-body">
+          <span class="sub-label sub-label-top">Auto-updates every in-character turn.</span>
+          <textarea class="doc-box" id="summary-input" aria-label="Saved Chat Summary Document" placeholder="The AI will automatically write and overwrite the narrative summary here..."></textarea>
+
+          <details class="sub-collapsible" data-section="summary-backups">
+            <summary class="sub-summary">
+              <span class="summary-left">
+                <span class="collapse-chevron" aria-hidden="true">▸</span>
+                <span class="sub-summary-title">Summary Backups &amp; Manual Slots</span>
+              </span>
+              <span id="badge-summary-backups" class="section-badge">0/3 Auto • 0/3 Manual</span>
+            </summary>
+            <div class="sub-body">
+              <label>Auto-Rolling Backups (Last 3 AI Turns):</label>
+              <div class="slot-grid" id="auto-slots-summary"></div>
+
+              <label class="label-spaced">Manual Summary Saves (Never touched by AI):</label>
+              <div class="slot-grid" id="manual-slots-summary"></div>
+            </div>
+          </details>
+        </div>
+      </details>
+
+      <!-- LEDGER DOCUMENT + COLLAPSIBLE AUTO/MANUAL BACKUPS -->
+      <details class="section-card" data-section="ledger" data-doc-section="ledger" open>
+        <summary class="section-summary">
+          <span class="summary-left">
+            <span class="collapse-chevron" aria-hidden="true">▸</span>
+            <span class="section-title">Saved Ledger</span>
+          </span>
+          <span id="badge-ledger" class="section-badge">~0 tok</span>
+        </summary>
+        <div class="section-body">
+          <span class="sub-label sub-label-top">Tracks character stats, gear, XP, party, and met NPCs/relationships.</span>
+          <textarea class="doc-box" id="ledger-input" aria-label="Saved Ledger Document" placeholder="Character stats, inventory, XP, gold, party, and met NPCs/relationships..."></textarea>
+
+          <details class="sub-collapsible" data-section="ledger-backups">
+            <summary class="sub-summary">
+              <span class="summary-left">
+                <span class="collapse-chevron" aria-hidden="true">▸</span>
+                <span class="sub-summary-title">Ledger Backups &amp; Manual Slots</span>
+              </span>
+              <span id="badge-ledger-backups" class="section-badge">0/3 Auto • 0/3 Manual</span>
+            </summary>
+            <div class="sub-body">
+              <label>Auto-Rolling Backups (Last 3 Changes):</label>
+              <div class="slot-grid" id="auto-slots-ledger"></div>
+
+              <label class="label-spaced">Manual Ledger Saves (Never touched by AI):</label>
+              <div class="slot-grid" id="manual-slots-ledger"></div>
+            </div>
+          </details>
+        </div>
+      </details>
+
+      <!-- CONTEXT & TOKEN BUDGET METER -->
+      <details class="section-card" id="token-meter-card" data-section="tokens">
+        <summary class="section-summary">
+          <span class="summary-left">
+            <span class="collapse-chevron" aria-hidden="true">▸</span>
+            <span class="section-title">Context &amp; Token Budget</span>
+          </span>
+          <span id="token-total-label" class="token-total-badge">~0 / 8,000 tok</span>
+        </summary>
+        <div class="section-body">
+          <div id="token-meter-bar" class="token-meter-track" aria-hidden="true"></div>
+          <div id="token-legend" class="token-legend"></div>
+          <div id="token-advice" class="token-advice advice-ok"></div>
+        </div>
+      </details>
+
+      <!-- ONE-TAP MEMORY CONSOLIDATION + ROLLBACK + DIFF VIEWER -->
+      <details class="section-card" id="consolidation-card" data-section="consolidate">
+        <summary class="section-summary">
+          <span class="summary-left">
+            <span class="collapse-chevron" aria-hidden="true">▸</span>
+            <span class="section-title">Memory Maintenance</span>
+          </span>
+          <span id="badge-consolidate" class="section-badge">Ready</span>
+        </summary>
+        <div class="section-body">
+          <span class="sub-label sub-label-top">Cleans up redundancies, contradictions, and formatting without advancing the story. Automatically saves a pre-consolidation rollback snapshot.</span>
+          <button id="consolidate-btn" class="consolidate-btn" type="button">Consolidate Memory Now</button>
+          <div id="consolidate-status" class="consolidate-status" role="status" aria-live="polite"></div>
+
+          <div id="consolidation-snapshot-box" class="consolidation-snapshot-box">
+            <div id="consolidation-meta" class="consolidation-meta"></div>
+            <div class="consolidation-btn-row">
+              <button id="view-consolidation-btn" class="nav-btn" type="button">View Changes</button>
+              <button id="rollback-consolidation-btn" class="rollback-btn" type="button">Rollback to Before</button>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <button id="save-docs-btn" class="save-btn" type="button">Save All Active Documents &amp; Settings</button>
+      <button id="open-transcript-btn" class="secondary-btn" type="button">View / Copy Full Chat Log</button>
+      <button id="clear-chat-btn" class="danger-btn" type="button">Clear Visual Chat Bubbles (Keeps All Documents &amp; Logs)</button>
+    </div>
+  </div>
+
+  <!-- FULL CHAT LOG MODAL -->
+  <div id="transcript-modal" class="fullscreen-overlay">
+    <div class="drawer-header">
+      <h2>Complete Chat Log</h2>
+      <div class="modal-actions">
+        <button id="copy-transcript-btn" class="save-btn save-btn-sm" type="button">Copy All</button>
+        <button id="close-transcript-btn" class="nav-btn" type="button">Close</button>
+      </div>
+    </div>
+    <textarea id="transcript-text" readonly></textarea>
+  </div>
+
+  <!-- CONSOLIDATION DIFF & ROLLBACK MODAL -->
+  <div id="consolidation-modal" class="fullscreen-overlay">
+    <div class="drawer-header">
+      <h2>Consolidation Changes</h2>
+      <div class="modal-actions">
+        <button id="modal-rollback-btn" class="rollback-btn" type="button">Rollback</button>
+        <button id="close-consolidation-btn" class="nav-btn" type="button">Close</button>
+      </div>
+    </div>
+
+    <div class="diff-summary-card">
+      <div id="consolidation-stats-row" class="diff-stats-row"></div>
+      <div id="consolidation-notes-text" class="diff-notes-text"></div>
+    </div>
+
+    <div class="diff-toolbar">
+      <div class="diff-tab-group">
+        <button id="diff-tab-summary" class="diff-tab-btn is-active" type="button">Summary</button>
+        <button id="diff-tab-ledger" class="diff-tab-btn" type="button">Ledger</button>
+      </div>
+      <div class="diff-tab-group">
+        <button id="diff-mode-inline" class="diff-tab-btn is-active" type="button">Diff View</button>
+        <button id="diff-mode-compare" class="diff-tab-btn" type="button">Before / After</button>
+      </div>
+    </div>
+
+    <div id="consolidation-diff-view"></div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // CONSTANTS & CONFIGURATION
+      // =========================================================================
+      const CONFIG = {
+        APP_TITLE: 'Command Console (OpenRouter Free)',
+        MAX_VISIBLE_BUBBLES: 30,
+        MAX_STORED_TRANSCRIPT: 1000,
+        SLIDING_WINDOW_TURNS: 2,
+        OLDER_TURN_CHAR_CAP: 600,
+        DEFAULT_MODEL: 'openrouter/free',
+        OPENROUTER_URL: 'https://openrouter.ai/api/v1/chat/completions',
+        STREAM_STALL_TIMEOUT_MS: 60000,
+        MAX_TOTAL_REQUEST_MS: 180000,
+        SLOT_COUNT: 3,
+        AUTOSAVE_DEBOUNCE_MS: 300,
+        SCROLL_STICKY_PX: 80,
+        TOKEN_BUDGET_REF: 8000
+      };
+
+      const STORAGE_KEYS = {
+        API_KEY: 'openrouter_api_key',
+        MODEL_ID: 'openrouter_model_id',
+        WAKE_MODE: 'wake_lock_mode',
+        RULESET: 'saved_ruleset',
+        SUMMARY: 'saved_summary',
+        LEDGER: 'saved_ledger',
+        NOTES: 'saved_notes',
+        VISUAL_CHAT: 'visual_chat_log',
+        TRANSCRIPT: 'full_chat_transcript',
+        AUTO_SUMMARY: 'rolling_summary_saves',
+        MANUAL_SUMMARY: 'manual_summary_saves',
+        AUTO_LEDGER: 'rolling_ledger_saves',
+        MANUAL_LEDGER: 'manual_ledger_saves',
+        CONSOLIDATION_SNAPSHOT: 'consolidation_snapshot',
+        DRAWER_SECTIONS: 'drawer_open_sections'
+      };
+
+      const DEFAULTS = {
+        RULESET: 'You are a helpful assistant processing user commands and actions.',
+        SUMMARY: 'No previous events have occurred yet.',
+        LEDGER: 'No character ledger entries recorded yet.'
+      };
+
+      // =========================================================================
+      // DOM REFERENCES
+      // =========================================================================
+      const $ = id => document.getElementById(id);
+      const DOM = {
+        chatContainer: $('chat-container'),
+        oocBtn: $('ooc-btn'),
+        userInput: $('user-input'),
+        sendBtn: $('send-btn'),
+        drawer: $('drawer'),
+        expandAllBtn: $('expand-all-btn'),
+        collapseAllBtn: $('collapse-all-btn'),
+        badgeSetup: $('badge-setup'),
+        badgeRuleset: $('badge-ruleset'),
+        badgeSummary: $('badge-summary'),
+        badgeSummaryBackups: $('badge-summary-backups'),
+        badgeLedger: $('badge-ledger'),
+        badgeLedgerBackups: $('badge-ledger-backups'),
+        badgeConsolidate: $('badge-consolidate'),
+        apiKeyInput: $('api-key-input'),
+        modelIdInput: $('model-id-input'),
+        wakeModeGroup: $('wake-mode-group'),
+        rulesetInput: $('ruleset-input'),
+        summaryInput: $('summary-input'),
+        ledgerInput: $('ledger-input'),
+        tokenTotalLabel: $('token-total-label'),
+        tokenMeterBar: $('token-meter-bar'),
+        tokenLegend: $('token-legend'),
+        tokenAdvice: $('token-advice'),
+        pipBtn: $('pip-btn'),
+        pipCanvas: $('pip-canvas'),
+        pipVideo: $('pip-video'),
+        ledgerPopout: $('ledger-popout'),
+        ledgerPopoutTextarea: $('ledger-popout-textarea'),
+        ledgerToggleBtn: $('ledger-toggle-btn'),
+        notesPopout: $('notes-popout'),
+        notesTextarea: $('notes-textarea'),
+        notesToggleBtn: $('notes-toggle-btn'),
+        wakeBadge: $('wake-badge'),
+        transcriptModal: $('transcript-modal'),
+        transcriptText: $('transcript-text'),
+        consolidateBtn: $('consolidate-btn'),
+        consolidateStatus: $('consolidate-status'),
+        consolidationSnapshotBox: $('consolidation-snapshot-box'),
+        consolidationMeta: $('consolidation-meta'),
+        viewConsolidationBtn: $('view-consolidation-btn'),
+        rollbackConsolidationBtn: $('rollback-consolidation-btn'),
+        consolidationModal: $('consolidation-modal'),
+        modalRollbackBtn: $('modal-rollback-btn'),
+        closeConsolidationBtn: $('close-consolidation-btn'),
+        consolidationStatsRow: $('consolidation-stats-row'),
+        consolidationNotesText: $('consolidation-notes-text'),
+        diffTabSummary: $('diff-tab-summary'),
+        diffTabLedger: $('diff-tab-ledger'),
+        diffModeInline: $('diff-mode-inline'),
+        diffModeCompare: $('diff-mode-compare'),
+        consolidationDiffView: $('consolidation-diff-view'),
+        toast: $('toast')
+      };
+
+      const DOC_CONFIG = {
+        summary: {
+          label: 'Summary',
+          storageKey: STORAGE_KEYS.SUMMARY,
+          autoKey: STORAGE_KEYS.AUTO_SUMMARY,
+          manualKey: STORAGE_KEYS.MANUAL_SUMMARY,
+          defaultText: DEFAULTS.SUMMARY,
+          inputEl: DOM.summaryInput,
+          minLen: 20,
+          wipeGuardThreshold: 100
+        },
+        ledger: {
+          label: 'Ledger',
+          storageKey: STORAGE_KEYS.LEDGER,
+          autoKey: STORAGE_KEYS.AUTO_LEDGER,
+          manualKey: STORAGE_KEYS.MANUAL_LEDGER,
+          defaultText: DEFAULTS.LEDGER,
+          inputEl: DOM.ledgerInput,
+          popoutEl: DOM.ledgerPopoutTextarea,
+          minLen: 15,
+          wipeGuardThreshold: 80
+        }
+      };
+
+      // =========================================================================
+      // NON-BLOCKING TOAST NOTIFICATIONS
+      // =========================================================================
+      const Toast = (() => {
+        let hideTimer = null;
+
+        function show(message, variant = 'info', durationMs = 2400) {
+          clearTimeout(hideTimer);
+          DOM.toast.textContent = message;
+          DOM.toast.className = variant === 'info' ? 'is-visible' : `is-visible toast-${variant}`;
+          hideTimer = setTimeout(() => {
+            DOM.toast.classList.remove('is-visible');
+          }, durationMs);
+        }
+
+        return { show };
+      })();
+
+      // =========================================================================
+      // IN-MEMORY STATE CACHE + QUOTA-SAFE LOCALSTORAGE
+      // =========================================================================
+      const State = {
+        apiKey: '',
+        modelId: CONFIG.DEFAULT_MODEL,
+        wakeMode: 'infinite', // 'infinite' | '90s' | '30s' | 'off'
+        isOocMode: false,
+        ruleset: DEFAULTS.RULESET,
+        summary: DEFAULTS.SUMMARY,
+        ledger: DEFAULTS.LEDGER,
+        notes: '',
+        visualChat: [],
+        transcript: [],
+        autoSaves: { summary: [], ledger: [] },
+        manualSaves: { summary: [null, null, null], ledger: [null, null, null] },
+        consolidationSnapshot: null,
+        drawerSections: {}
+      };
+
+      const Store = {
+        getString(key, fallback = '') {
+          const val = localStorage.getItem(key);
+          return val !== null ? val : fallback;
+        },
+
+        getJson(key, fallback) {
+          try {
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : fallback;
+          } catch (e) {
+            console.warn('Corrupted JSON in localStorage for key:', key, e);
+            return fallback;
+          }
+        },
+
+        set(key, value, isCritical = false) {
+          try {
+            localStorage.setItem(key, value);
+            return true;
+          } catch (e) {
+            if (key !== STORAGE_KEYS.TRANSCRIPT && State.transcript.length > 50) {
+              try {
+                State.transcript = State.transcript.slice(-Math.floor(State.transcript.length / 2));
+                localStorage.setItem(STORAGE_KEYS.TRANSCRIPT, JSON.stringify(State.transcript));
+                localStorage.setItem(key, value);
+                return true;
+              } catch (retryErr) {
+                console.warn('Storage quota still exceeded after trim for key:', key, retryErr);
+              }
+            }
+            if (isCritical) {
+              alert(`Warning: Browser storage is full and "${key}" could not be saved. Copy your Summary/Ledger to Notes or clear old data.`);
+            }
+            return false;
+          }
+        },
+
+        setJson(key, obj, isCritical = false) {
+          return this.set(key, JSON.stringify(obj), isCritical);
+        },
+
+        remove(key) {
+          localStorage.removeItem(key);
+        },
+
+        hydrate() {
+          State.apiKey = this.getString(STORAGE_KEYS.API_KEY, '');
+          const savedModel = this.getString(STORAGE_KEYS.MODEL_ID, CONFIG.DEFAULT_MODEL);
+          State.modelId = Validators.isFreeModel(savedModel) ? savedModel.trim() : CONFIG.DEFAULT_MODEL;
+          if (!Validators.isFreeModel(savedModel)) {
+            this.set(STORAGE_KEYS.MODEL_ID, CONFIG.DEFAULT_MODEL);
+          }
+
+          const savedWakeMode = this.getString(STORAGE_KEYS.WAKE_MODE, 'infinite');
+          State.wakeMode = ['infinite', '90s', '30s', 'off'].includes(savedWakeMode)
+            ? savedWakeMode
+            : 'infinite';
+
+          State.ruleset = this.getString(STORAGE_KEYS.RULESET, DEFAULTS.RULESET);
+          State.summary = this.getString(STORAGE_KEYS.SUMMARY, DEFAULTS.SUMMARY);
+          State.ledger = this.getString(STORAGE_KEYS.LEDGER, DEFAULTS.LEDGER);
+          State.notes = this.getString(STORAGE_KEYS.NOTES, '');
+
+          State.autoSaves.summary = this.getJson(STORAGE_KEYS.AUTO_SUMMARY, []);
+          State.autoSaves.ledger = this.getJson(STORAGE_KEYS.AUTO_LEDGER, []);
+          State.manualSaves.summary = this.getJson(STORAGE_KEYS.MANUAL_SUMMARY, [null, null, null]);
+          State.manualSaves.ledger = this.getJson(STORAGE_KEYS.MANUAL_LEDGER, [null, null, null]);
+          State.consolidationSnapshot = this.getJson(STORAGE_KEYS.CONSOLIDATION_SNAPSHOT, null);
+
+          const rawSections = this.getJson(STORAGE_KEYS.DRAWER_SECTIONS, {});
+          State.drawerSections = (rawSections && typeof rawSections === 'object' && !Array.isArray(rawSections))
+            ? rawSections
+            : {};
+
+          State.visualChat = this.getJson(STORAGE_KEYS.VISUAL_CHAT, []);
+          const storedTranscript = this.getJson(STORAGE_KEYS.TRANSCRIPT, null);
+          if (Array.isArray(storedTranscript)) {
+            State.transcript = storedTranscript;
+          } else if (State.visualChat.length > 0) {
+            State.transcript = State.visualChat.map(m => ({
+              role: m.role,
+              text: m.text,
+              model: m.model || null,
+              time: 'Previous Session'
+            }));
+            this.setJson(STORAGE_KEYS.TRANSCRIPT, State.transcript);
+          }
+        }
+      };
+
+      // =========================================================================
+      // VALIDATORS, RESILIENT JSON RECOVERY & LIVE STREAM PREVIEW EXTRACTOR
+      // =========================================================================
+      const Validators = {
+        isOpenRouterKey(key) {
+          return /^sk-or-[0-9A-Za-z\-_]{20,}$/.test(key);
+        },
+
+        isFreeModel(modelId) {
+          if (!modelId) return false;
+          const clean = modelId.trim();
+          return clean === 'openrouter/free' || clean.endsWith(':free');
+        },
+
+        // Unified settings check shared across Save, Send, and Consolidate
+        validateCredentials(rawKey, rawModel, requireKey = true) {
+          const cleanKey = (rawKey || '').replace(/\s+/g, '');
+          if (requireKey && !cleanKey) {
+            return { ok: false, field: 'key', error: 'Enter your OpenRouter API Key first.' };
+          }
+          if (cleanKey && !this.isOpenRouterKey(cleanKey)) {
+            return { ok: false, field: 'key', error: 'Invalid API key format (must start with "sk-or-").' };
+          }
+          const cleanModel = (rawModel || '').trim() || CONFIG.DEFAULT_MODEL;
+          if (!this.isFreeModel(cleanModel)) {
+            return {
+              ok: false,
+              field: 'model',
+              error: 'Free-Only Protection: Model must be "openrouter/free" or end in ":free".'
+            };
+          }
+          return { ok: true, cleanKey, cleanModel };
+        },
+
+        resolveFreeModelsList(modelId) {
+          const clean = (modelId || CONFIG.DEFAULT_MODEL).trim();
+          return clean === CONFIG.DEFAULT_MODEL
+            ? [CONFIG.DEFAULT_MODEL]
+            : [clean, CONFIG.DEFAULT_MODEL].filter(m => this.isFreeModel(m));
+        }
+      };
+
+      const JsonRecovery = (() => {
+        const keyRegexCache = new Map();
+
+        function getKeyRegex(primaryKey) {
+          let re = keyRegexCache.get(primaryKey);
+          if (!re) {
+            re = new RegExp(`"${primaryKey}"\\s*:\\s*"`);
+            keyRegexCache.set(primaryKey, re);
+          }
+          return re;
+        }
+
+        function stripThinkBlocks(str) {
+          return str.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+        }
+
+        function extractBalancedObject(str) {
+          const start = str.indexOf('{');
+          if (start === -1) return str;
+          let depth = 0;
+          let inString = false;
+          let escaped = false;
+          for (let i = start; i < str.length; i++) {
+            const ch = str[i];
+            if (inString) {
+              if (escaped) escaped = false;
+              else if (ch === '\\') escaped = true;
+              else if (ch === '"') inString = false;
+            } else if (ch === '"') {
+              inString = true;
+            } else if (ch === '{') {
+              depth++;
+            } else if (ch === '}' && --depth === 0) {
+              return str.slice(start, i + 1);
+            }
+          }
+          return str.slice(start);
+        }
+
+        function sanitizeStringLiterals(jsonStr) {
+          const parts = [];
+          let segStart = 0;
+          let inString = false;
+          let escaped = false;
+
+          for (let i = 0; i < jsonStr.length; i++) {
+            const ch = jsonStr[i];
+            if (inString) {
+              if (escaped) {
+                escaped = false;
+              } else if (ch === '\\') {
+                escaped = true;
+              } else if (ch === '"') {
+                inString = false;
+              } else {
+                const code = jsonStr.charCodeAt(i);
+                if (code < 0x20) {
+                  if (i > segStart) parts.push(jsonStr.slice(segStart, i));
+                  if (ch === '\n') parts.push('\\n');
+                  else if (ch === '\t') parts.push('\\t');
+                  else if (ch !== '\r') parts.push(`\\u${code.toString(16).padStart(4, '0')}`);
+                  segStart = i + 1;
+                }
+              }
+            } else if (ch === '"') {
+              inString = true;
+            }
+          }
+          if (segStart < jsonStr.length) parts.push(jsonStr.slice(segStart));
+          return parts.join('');
+        }
+
+        function unescapeLooseString(raw) {
+          return raw.replace(/\\(u[0-9a-fA-F]{4}|["\\/bfnrt]|.)/g, (_, esc) => {
+            if (esc === 'n') return '\n';
+            if (esc === 't') return '\t';
+            if (esc === 'r') return '';
+            if (esc === '"') return '"';
+            if (esc === '\\') return '\\';
+            if (esc === '/') return '/';
+            if (esc[0] === 'u' && esc.length === 5) {
+              return String.fromCharCode(parseInt(esc.slice(1), 16));
+            }
+            return esc;
+          });
+        }
+
+        function recoverByKeyBoundaries(str) {
+          const keySpecs = [
+            { name: 'chat_response', re: /"chat_response"\s*:\s*"/ },
+            { name: 'updated_summary', re: /"updated_summary"\s*:\s*"/ },
+            { name: 'updated_ledger', re: /"updated_ledger"\s*:\s*"/ },
+            { name: 'change_notes', re: /"change_notes"\s*:\s*"/ },
+            { name: 'consolidated_summary', re: /"consolidated_summary"\s*:\s*"/ },
+            { name: 'consolidated_ledger', re: /"consolidated_ledger"\s*:\s*"/ }
+          ];
+
+          const found = [];
+          for (const spec of keySpecs) {
+            const m = spec.re.exec(str);
+            if (m) {
+              found.push({
+                name: spec.name,
+                keyStart: m.index,
+                valStart: m.index + m[0].length
+              });
+            }
+          }
+
+          if (found.length === 0) return null;
+          found.sort((a, b) => a.keyStart - b.keyStart);
+
+          const out = {};
+          for (let i = 0; i < found.length; i++) {
+            const cur = found[i];
+            const rawSlice = i + 1 < found.length
+              ? str.slice(cur.valStart, found[i + 1].keyStart)
+              : str.slice(cur.valStart);
+
+            const cleanedEnd = i + 1 < found.length
+              ? rawSlice.replace(/"\s*,\s*$/, '')
+              : rawSlice.replace(/"\s*,?\s*\}\s*$/, '');
+
+            out[cur.name] = unescapeLooseString(cleanedEnd);
+          }
+
+          return (out.chat_response || out.consolidated_summary) ? out : null;
+        }
+
+        function parse(rawText) {
+          const stripped = stripThinkBlocks(rawText)
+            .replace(/^```(?:json)?\s*/i, '')
+            .replace(/\s*```$/i, '')
+            .trim();
+
+          try {
+            return JSON.parse(stripped);
+          } catch (_) {
+            const candidate = extractBalancedObject(stripped);
+            try {
+              return JSON.parse(candidate);
+            } catch (__) {
+              const sanitized = sanitizeStringLiterals(candidate).replace(/,\s*([}\]])/g, '$1');
+              try {
+                return JSON.parse(sanitized);
+              } catch (finalErr) {
+                const recovered = recoverByKeyBoundaries(stripped);
+                if (recovered) return recovered;
+                throw finalErr;
+              }
+            }
+          }
+        }
+
+        function extractLivePreview(rawStreamText, primaryKey = 'chat_response') {
+          const cleaned = stripThinkBlocks(rawStreamText);
+          if (/<think>/i.test(cleaned)) {
+            return { phase: 'thinking', text: '' };
+          }
+
+          const match = getKeyRegex(primaryKey).exec(cleaned);
+          if (!match) {
+            const inDocs = /"(?:updated|consolidated)_(?:summary|ledger)"\s*:/.test(cleaned);
+            return { phase: inDocs ? 'updating_docs' : 'thinking', text: '' };
+          }
+
+          const len = cleaned.length;
+          const out = [];
+          let segStart = match.index + match[0].length;
+          let i = segStart;
+          let isComplete = false;
+
+          while (i < len) {
+            const ch = cleaned[i];
+            if (ch === '\\') {
+              if (i > segStart) out.push(cleaned.slice(segStart, i));
+              if (i + 1 >= len) {
+                segStart = len;
+                break;
+              }
+              const next = cleaned[i + 1];
+              if (next === 'n') out.push('\n');
+              else if (next === 't') out.push('\t');
+              else if (next === 'r') { /* skip CR */ }
+              else if (next === '"' || next === '\\' || next === '/') out.push(next);
+              else if (next === 'u') {
+                if (i + 5 >= len) {
+                  segStart = len;
+                  break;
+                }
+                const hex = cleaned.slice(i + 2, i + 6);
+                if (/^[0-9a-fA-F]{4}$/.test(hex)) {
+                  out.push(String.fromCharCode(parseInt(hex, 16)));
+                  i += 6;
+                  segStart = i;
+                  continue;
+                }
+                out.push('u');
+              } else {
+                out.push(next);
+              }
+              i += 2;
+              segStart = i;
+              continue;
+            }
+
+            if (ch === '"') {
+              let k = i + 1;
+              while (k < len && /\s/.test(cleaned[k])) k++;
+              if (k >= len) {
+                if (i > segStart) out.push(cleaned.slice(segStart, i));
+                segStart = len;
+                break;
+              }
+              if (cleaned[k] === '}') {
+                if (i > segStart) out.push(cleaned.slice(segStart, i));
+                segStart = len;
+                isComplete = true;
+                break;
+              }
+              if (cleaned[k] === ',') {
+                let m = k + 1;
+                while (m < len && /\s/.test(cleaned[m])) m++;
+                if (m >= len) {
+                  if (i > segStart) out.push(cleaned.slice(segStart, i));
+                  segStart = len;
+                  break;
+                }
+                if (cleaned[m] === '"' || cleaned[m] === '}') {
+                  if (i > segStart) out.push(cleaned.slice(segStart, i));
+                  segStart = len;
+                  isComplete = true;
+                  break;
+                }
+              }
+            }
+            i++;
+          }
+
+          if (segStart < len && !isComplete) {
+            out.push(cleaned.slice(segStart, i));
+          }
+
+          return {
+            phase: isComplete ? 'updating_docs' : 'streaming_chat',
+            text: out.join('')
+          };
+        }
+
+        function normalizeToText(val) {
+          if (typeof val === 'string') return val.trim();
+          if (val === null || val === undefined) return '';
+          if (Array.isArray(val)) {
+            return val.map(item => normalizeToText(item)).filter(Boolean).join('\n');
+          }
+          if (typeof val === 'object') {
+            return Object.entries(val)
+              .map(([k, v]) => `[${k}]\n${normalizeToText(v)}`)
+              .join('\n\n');
+          }
+          return String(val).trim();
+        }
+
+        return { parse, extractLivePreview, normalizeToText };
+      })();
+
+      const formatShortTime = () =>
+        new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      const formatLogTime = () =>
+        new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+      // =========================================================================
+      // LINE & WORD LCS DIFF ENGINE (XSS-SAFE DOM RENDERING)
+      // =========================================================================
+      const DiffEngine = (() => {
+        function computeLcsOps(arrA, arrB, maxCells = 250000) {
+          const M = arrA.length;
+          const N = arrB.length;
+          let prefix = 0;
+          while (prefix < M && prefix < N && arrA[prefix] === arrB[prefix]) prefix++;
+
+          let endA = M;
+          let endB = N;
+          while (endA > prefix && endB > prefix && arrA[endA - 1] === arrB[endB - 1]) {
+            endA--;
+            endB--;
+          }
+
+          const ops = [];
+          for (let k = 0; k < prefix; k++) {
+            ops.push({ type: 'same', value: arrA[k] });
+          }
+
+          const m = endA - prefix;
+          const n = endB - prefix;
+
+          if (m === 0) {
+            for (let j = 0; j < n; j++) ops.push({ type: 'added', value: arrB[prefix + j] });
+          } else if (n === 0) {
+            for (let i = 0; i < m; i++) ops.push({ type: 'removed', value: arrA[prefix + i] });
+          } else if (m * n <= maxCells) {
+            const cols = n + 1;
+            const dp = new Uint32Array((m + 1) * cols);
+
+            for (let i = m - 1; i >= 0; i--) {
+              const rowOffset = i * cols;
+              const nextRowOffset = (i + 1) * cols;
+              const valA = arrA[prefix + i];
+              for (let j = n - 1; j >= 0; j--) {
+                if (valA === arrB[prefix + j]) {
+                  dp[rowOffset + j] = dp[nextRowOffset + j + 1] + 1;
+                } else {
+                  const down = dp[nextRowOffset + j];
+                  const right = dp[rowOffset + j + 1];
+                  dp[rowOffset + j] = down >= right ? down : right;
+                }
+              }
+            }
+
+            let i = 0;
+            let j = 0;
+            while (i < m && j < n) {
+              if (arrA[prefix + i] === arrB[prefix + j]) {
+                ops.push({ type: 'same', value: arrA[prefix + i] });
+                i++;
+                j++;
+              } else if (dp[(i + 1) * cols + j] >= dp[i * cols + j + 1]) {
+                ops.push({ type: 'removed', value: arrA[prefix + i] });
+                i++;
+              } else {
+                ops.push({ type: 'added', value: arrB[prefix + j] });
+                j++;
+              }
+            }
+            while (i < m) ops.push({ type: 'removed', value: arrA[prefix + i++] });
+            while (j < n) ops.push({ type: 'added', value: arrB[prefix + j++] });
+          } else {
+            for (let i = 0; i < m; i++) ops.push({ type: 'removed', value: arrA[prefix + i] });
+            for (let j = 0; j < n; j++) ops.push({ type: 'added', value: arrB[prefix + j] });
+          }
+
+          for (let k = endA; k < M; k++) {
+            ops.push({ type: 'same', value: arrA[k] });
+          }
+
+          return ops;
+        }
+
+        function createLineRow(type, contentNodesOrText) {
+          const row = document.createElement('div');
+          row.className = `diff-line diff-${type}`;
+
+          const prefixSpan = document.createElement('span');
+          prefixSpan.className = 'diff-prefix';
+          prefixSpan.textContent = type === 'added' ? '+' : (type === 'removed' ? '-' : ' ');
+
+          const contentSpan = document.createElement('span');
+          contentSpan.className = 'diff-content';
+          if (typeof contentNodesOrText === 'string') {
+            contentSpan.textContent = contentNodesOrText || ' ';
+          } else {
+            contentSpan.appendChild(contentNodesOrText);
+          }
+
+          row.append(prefixSpan, contentSpan);
+          return row;
+        }
+
+        function appendPairedHunkRows(parentFrag, removedLines, addedLines) {
+          const oldJoined = removedLines.join('\n');
+          const newJoined = addedLines.join('\n');
+          const oldTokens = oldJoined.match(/\n|\S+|[^\S\n]+/g) || [];
+          const newTokens = newJoined.match(/\n|\S+|[^\S\n]+/g) || [];
+
+          if (oldTokens.length * newTokens.length > 90000) {
+            for (const r of removedLines) parentFrag.appendChild(createLineRow('removed', r));
+            for (const a of addedLines) parentFrag.appendChild(createLineRow('added', a));
+            return;
+          }
+
+          const tokenOps = computeLcsOps(oldTokens, newTokens, 90000);
+
+          const buildSideRows = (sideType, highlightClass) => {
+            const rows = [];
+            let currentFrag = document.createDocumentFragment();
+            let hasContent = false;
+
+            for (const op of tokenOps) {
+              if (op.type !== 'same' && op.type !== sideType) continue;
+              if (op.value === '\n') {
+                if (!hasContent) currentFrag.appendChild(document.createTextNode(' '));
+                rows.push(createLineRow(sideType, currentFrag));
+                currentFrag = document.createDocumentFragment();
+                hasContent = false;
+              } else if (op.type === sideType && /\S/.test(op.value)) {
+                const mark = document.createElement('span');
+                mark.className = highlightClass;
+                mark.textContent = op.value;
+                currentFrag.appendChild(mark);
+                hasContent = true;
+              } else {
+                currentFrag.appendChild(document.createTextNode(op.value));
+                hasContent = true;
+              }
+            }
+            if (!hasContent) currentFrag.appendChild(document.createTextNode(' '));
+            rows.push(createLineRow(sideType, currentFrag));
+            return rows;
+          };
+
+          for (const row of buildSideRows('removed', 'diff-word-del')) parentFrag.appendChild(row);
+          for (const row of buildSideRows('added', 'diff-word-ins')) parentFrag.appendChild(row);
+        }
+
+        function analyze(beforeText, afterText) {
+          const normBefore = (beforeText || '').replace(/\r\n/g, '\n');
+          const normAfter = (afterText || '').replace(/\r\n/g, '\n');
+          if (normBefore === normAfter) {
+            return { changed: false, addedCount: 0, removedCount: 0, ops: [] };
+          }
+
+          const ops = computeLcsOps(normBefore.split('\n'), normAfter.split('\n'));
+          let addedCount = 0;
+          let removedCount = 0;
+          for (const op of ops) {
+            if (op.type === 'added') addedCount++;
+            else if (op.type === 'removed') removedCount++;
+          }
+          return { changed: true, addedCount, removedCount, ops };
+        }
+
+        function renderDiffDom(analysis) {
+          const frag = document.createDocumentFragment();
+          if (!analysis.changed) {
+            const empty = document.createElement('div');
+            empty.className = 'diff-empty-notice';
+            empty.textContent = 'No changes were made to this document during consolidation.';
+            frag.appendChild(empty);
+            return frag;
+          }
+
+          const { ops } = analysis;
+          let idx = 0;
+          while (idx < ops.length) {
+            if (ops[idx].type === 'same') {
+              frag.appendChild(createLineRow('same', ops[idx].value));
+              idx++;
+              continue;
+            }
+
+            const removedRun = [];
+            const addedRun = [];
+            while (idx < ops.length && ops[idx].type !== 'same') {
+              if (ops[idx].type === 'removed') removedRun.push(ops[idx].value);
+              else addedRun.push(ops[idx].value);
+              idx++;
+            }
+
+            if (removedRun.length > 0 && addedRun.length > 0) {
+              appendPairedHunkRows(frag, removedRun, addedRun);
+            } else {
+              for (const r of removedRun) frag.appendChild(createLineRow('removed', r));
+              for (const a of addedRun) frag.appendChild(createLineRow('added', a));
+            }
+          }
+
+          return frag;
+        }
+
+        function renderBeforeAfterDom(beforeText, afterText) {
+          const frag = document.createDocumentFragment();
+
+          const makeBlock = (heading, body) => {
+            const wrap = document.createElement('div');
+            wrap.className = 'compare-panel';
+            const title = document.createElement('div');
+            title.className = 'compare-panel-title';
+            title.textContent = heading;
+            const content = document.createElement('div');
+            content.textContent = body || '(Empty)';
+            wrap.append(title, content);
+            return wrap;
+          };
+
+          frag.append(
+            makeBlock('After Consolidation (Cleaned)', afterText),
+            makeBlock('Before Consolidation (Original Snapshot)', beforeText)
+          );
+          return frag;
+        }
+
+        return { analyze, renderDiffDom, renderBeforeAfterDom };
+      })();
+
+      // =========================================================================
+      // BACKGROUND KEEP-ALIVE & PICTURE-IN-PICTURE MONITOR (DECOUPLED FROM SSE LOOP)
+      // =========================================================================
+      const BackgroundPiP = (() => {
+        const ctx = DOM.pipCanvas.getContext('2d');
+        const W = DOM.pipCanvas.width;
+        const H = DOM.pipCanvas.height;
+
+        let canvasVideoTrack = null;
+        let audioCtx = null;
+        let audioDest = null;
+        let audioAttachedToStream = false;
+        let worker = null;
+        let fallbackTimerId = null;
+        let pulseStep = 0;
+        let requestInFlight = false;
+        let pendingRawStream = '';
+        let pendingPrimaryKey = 'chat_response';
+
+        const hud = {
+          status: 'READY', // READY | THINKING | STREAMING | SAVING | DONE | ERROR
+          text: 'Waiting for your next command...',
+          model: '',
+          charsReceived: 0,
+          startTime: null,
+          durationSec: 0
+        };
+
+        const THEMES = {
+          READY:     { bar: '#22c55e', headerBg: '#16241c', label: '● READY FOR COMMAND' },
+          THINKING:  { bar: '#f59e0b', headerBg: '#292012', label: '⏳ THINKING' },
+          STREAMING: { bar: '#3b82f6', headerBg: '#142238', label: '⚡ STREAMING RESPONSE' },
+          SAVING:    { bar: '#06b6d4', headerBg: '#122830', label: '📝 SAVING SUMMARY & LEDGER' },
+          DONE:      { bar: '#22c55e', headerBg: '#143321', label: '✅ RESPONSE READY!' },
+          ERROR:     { bar: '#ef4444', headerBg: '#331618', label: '⚠️ ATTENTION NEEDED' }
+        };
+
+        function isPiPActive() {
+          return Boolean(document.pictureInPictureElement) ||
+            DOM.pipVideo.webkitPresentationMode === 'picture-in-picture';
+        }
+
+        function isWorkingState() {
+          return hud.status === 'THINKING' || hud.status === 'STREAMING' || hud.status === 'SAVING';
+        }
+
+        function flushStreamPreviewToHud() {
+          if (!pendingRawStream) return;
+          const { phase, text } = JsonRecovery.extractLivePreview(pendingRawStream, pendingPrimaryKey);
+          pendingRawStream = '';
+
+          if (phase === 'updating_docs') {
+            hud.status = 'SAVING';
+            if (text) hud.text = text;
+          } else if (phase === 'streaming_chat' && text) {
+            hud.status = 'STREAMING';
+            hud.text = text;
+          } else {
+            hud.status = 'THINKING';
+          }
+        }
+
+        function truncateWithEllipsis(str, maxWidth) {
+          if (ctx.measureText(str).width <= maxWidth) return str;
+          let trimmed = str;
+          while (trimmed.length > 4 && ctx.measureText(trimmed + '…').width > maxWidth) {
+            trimmed = trimmed.slice(0, -2);
+          }
+          return trimmed + '…';
+        }
+
+        function wrapParagraphs(text, maxWidth) {
+          const clean = (text || '').replace(/\r/g, '').trim();
+          if (!clean) return [];
+
+          const paragraphs = clean.split('\n');
+          const lines = [];
+
+          for (const para of paragraphs) {
+            if (!para.trim()) {
+              if (lines.length > 0 && lines[lines.length - 1] !== '') {
+                lines.push('');
+              }
+              continue;
+            }
+            const words = para.split(/\s+/);
+            let current = '';
+
+            for (const word of words) {
+              const candidate = current ? `${current} ${word}` : word;
+              if (ctx.measureText(candidate).width <= maxWidth) {
+                current = candidate;
+              } else if (!current) {
+                lines.push(truncateWithEllipsis(word, maxWidth));
+              } else {
+                lines.push(current);
+                current = ctx.measureText(word).width <= maxWidth
+                  ? word
+                  : truncateWithEllipsis(word, maxWidth);
+              }
+            }
+            if (current) lines.push(current);
+          }
+
+          return lines;
+        }
+
+        // Fast keep-alive pixel tick when PiP is closed; full HUD layout only when PiP is visible or state changes
+        function draw(forceFullRender = false) {
+          pulseStep = (pulseStep + 1) % 120;
+          flushStreamPreviewToHud();
+
+          if (!forceFullRender && !isPiPActive()) {
+            ctx.fillStyle = (pulseStep % 2 === 0) ? '#11151c' : '#12161e';
+            ctx.fillRect(W - 2, H - 2, 2, 2);
+            if (typeof canvasVideoTrack?.requestFrame === 'function') {
+              try { canvasVideoTrack.requestFrame(); } catch (_) {}
+            }
+            return;
+          }
+
+          const theme = THEMES[hud.status] || THEMES.READY;
+          const elapsed = hud.startTime
+            ? Math.floor((Date.now() - hud.startTime) / 1000)
+            : hud.durationSec;
+
+          ctx.fillStyle = '#11151c';
+          ctx.fillRect(0, 0, W, H);
+
+          ctx.fillStyle = theme.headerBg;
+          ctx.fillRect(0, 0, W, 56);
+          ctx.fillStyle = theme.bar;
+          ctx.fillRect(0, 0, 8, 56);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 23px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          let title = theme.label;
+          if (isWorkingState()) {
+            title = `${theme.label} • ${elapsed}s`;
+          } else if (hud.status === 'DONE' && elapsed > 0) {
+            title = `${theme.label} (${elapsed}s)`;
+          }
+          ctx.fillText(title, 24, 36);
+
+          if (isWorkingState()) {
+            for (let d = 0; d < 3; d++) {
+              const activeDot = Math.floor(pulseStep / 2) % 3 === d;
+              ctx.fillStyle = activeDot ? theme.bar : 'rgba(255, 255, 255, 0.22)';
+              ctx.beginPath();
+              ctx.arc(W - 58 + d * 16, 28, activeDot ? 5.5 : 4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          ctx.font = '15px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+          const modelLabel = hud.model ? `Model: ${hud.model}` : 'OpenRouter Free Tier';
+          const rightInfo = isWorkingState() && hud.charsReceived > 0
+            ? `${hud.charsReceived.toLocaleString()} chars`
+            : '';
+          const rightWidth = rightInfo ? ctx.measureText(rightInfo).width + 16 : 0;
+
+          ctx.fillStyle = '#93c5fd';
+          ctx.fillText(truncateWithEllipsis(modelLabel, W - 48 - rightWidth), 24, 80);
+
+          if (rightInfo) {
+            ctx.fillStyle = '#9ca3af';
+            ctx.fillText(rightInfo, W - 24 - ctx.measureText(rightInfo).width, 80);
+          }
+
+          ctx.fillStyle = '#242c3a';
+          ctx.fillRect(24, 94, W - 48, 1);
+
+          ctx.fillStyle = '#e5e7eb';
+          ctx.font = '20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          const maxLines = 7;
+          const lineHeight = 31;
+          const allLines = wrapParagraphs(hud.text, W - 48);
+
+          let visibleLines;
+          if (hud.status === 'STREAMING' && allLines.length > maxLines) {
+            visibleLines = allLines.slice(-maxLines);
+          } else if (allLines.length > maxLines) {
+            visibleLines = allLines.slice(0, maxLines);
+            visibleLines[maxLines - 1] = truncateWithEllipsis(`${visibleLines[maxLines - 1]} …`, W - 48);
+          } else {
+            visibleLines = allLines;
+          }
+
+          let y = 128;
+          for (const line of visibleLines) {
+            if (line) ctx.fillText(line, 24, y);
+            y += lineHeight;
+          }
+
+          ctx.fillStyle = (pulseStep % 2 === 0) ? '#11151c' : '#12161e';
+          ctx.fillRect(W - 2, H - 2, 2, 2);
+
+          if (typeof canvasVideoTrack?.requestFrame === 'function') {
+            try { canvasVideoTrack.requestFrame(); } catch (_) {}
+          }
+        }
+
+        function syncTabAndMediaMetadata() {
+          const elapsed = hud.startTime
+            ? Math.floor((Date.now() - hud.startTime) / 1000)
+            : hud.durationSec;
+
+          if (isWorkingState()) {
+            const label = hud.status === 'SAVING' ? 'Saving' : (hud.status === 'STREAMING' ? 'Streaming' : 'Thinking');
+            document.title = `⏳ ${label} (${elapsed}s) • Console`;
+          } else if (hud.status === 'DONE' && (document.hidden || isPiPActive())) {
+            document.title = '✅ Response Ready! • Console';
+          } else if (hud.status === 'ERROR' && (document.hidden || isPiPActive())) {
+            document.title = '⚠️ Error • Console';
+          } else {
+            document.title = CONFIG.APP_TITLE;
+          }
+
+          if ('mediaSession' in navigator && (requestInFlight || isPiPActive())) {
+            try {
+              const statusTitle = isWorkingState()
+                ? `${THEMES[hud.status].label} (${elapsed}s)`
+                : THEMES[hud.status].label;
+              navigator.mediaSession.metadata = new MediaMetadata({
+                title: statusTitle,
+                artist: hud.model || 'Command Console',
+                album: (hud.text || '').slice(0, 90)
+              });
+            } catch (_) {}
+          }
+        }
+
+        function ensureTickerRunning(shouldRun) {
+          if (shouldRun) {
+            if (worker) {
+              worker.postMessage('start');
+              return;
+            }
+            if (fallbackTimerId !== null) return;
+
+            try {
+              const blob = new Blob([
+                `let t=null;onmessage=e=>{clearInterval(t);t=null;if(e.data==='start'){t=setInterval(()=>postMessage(1),500);}};`
+              ], { type: 'application/javascript' });
+              const url = URL.createObjectURL(blob);
+              worker = new Worker(url);
+              URL.revokeObjectURL(url);
+              worker.onmessage = () => {
+                draw(false);
+                syncTabAndMediaMetadata();
+              };
+              worker.postMessage('start');
+            } catch (_) {
+              fallbackTimerId = setInterval(() => {
+                draw(false);
+                syncTabAndMediaMetadata();
+              }, 500);
+            }
+          } else {
+            if (worker) worker.postMessage('stop');
+            if (fallbackTimerId !== null) {
+              clearInterval(fallbackTimerId);
+              fallbackTimerId = null;
+            }
+          }
+        }
+
+        // Single shared Web Audio -80 dBFS keep-alive graph
+        function ensureAudioGraph() {
+          if (audioCtx) return true;
+          const AudioCtor = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtor) return false;
+
+          try {
+            audioCtx = new AudioCtor();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = 40;
+            gain.gain.value = 0.0001; // -80 dBFS: inaudible, prevents iOS zero-silence suspension
+
+            audioDest = audioCtx.createMediaStreamDestination();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            gain.connect(audioDest);
+            osc.start();
+            return true;
+          } catch (_) {
+            return false;
+          }
+        }
+
+        function unlockAudioFromGesture() {
+          if (!ensureAudioGraph()) return;
+
+          if (!audioAttachedToStream && audioDest && canvasVideoTrack && !isPiPActive()) {
+            try {
+              const audioTrack = audioDest.stream.getAudioTracks()[0];
+              if (audioTrack) {
+                DOM.pipVideo.srcObject = new MediaStream([canvasVideoTrack, audioTrack]);
+                DOM.pipVideo.muted = false;
+                DOM.pipVideo.volume = 1.0;
+                audioAttachedToStream = true;
+                draw(true);
+                DOM.pipVideo.play().then(() => {
+                  if (!requestInFlight && !isPiPActive()) {
+                    DOM.pipVideo.pause();
+                    audioCtx.suspend().catch(() => {});
+                  }
+                }).catch(() => {});
+              }
+            } catch (_) {}
+          }
+        }
+
+        function syncKeepAlive() {
+          const active = requestInFlight || isPiPActive();
+          draw(true);
+          syncTabAndMediaMetadata();
+          ensureTickerRunning(active);
+
+          if ('audioSession' in navigator) {
+            try {
+              navigator.audioSession.type = active ? 'playback' : 'ambient';
+            } catch (_) {}
+          }
+
+          if (active) {
+            if (audioCtx && audioCtx.state === 'suspended') {
+              audioCtx.resume().catch(() => {});
+            }
+            if (DOM.pipVideo.paused && DOM.pipVideo.srcObject) {
+              DOM.pipVideo.play().catch(() => {});
+            }
+          } else {
+            if (!DOM.pipVideo.paused) {
+              DOM.pipVideo.pause();
+            }
+            if (audioCtx && audioCtx.state === 'running') {
+              audioCtx.suspend().catch(() => {});
+            }
+          }
+        }
+
+        function renderButtonState() {
+          const active = isPiPActive();
+          DOM.pipBtn.textContent = active ? 'PiP: ON' : 'PiP';
+          DOM.pipBtn.classList.toggle('is-active', active);
+          DOM.pipBtn.setAttribute('aria-expanded', String(active));
+        }
+
+        function initPrewarmStream() {
+          const captureFn = DOM.pipCanvas.captureStream || DOM.pipCanvas.webkitCaptureStream;
+          if (!captureFn) return;
+
+          try {
+            draw(true);
+            const stream = captureFn.call(DOM.pipCanvas, 15);
+            canvasVideoTrack = stream.getVideoTracks()[0] || null;
+            DOM.pipVideo.muted = true;
+            DOM.pipVideo.playsInline = true;
+            DOM.pipVideo.srcObject = stream;
+
+            requestAnimationFrame(() => {
+              draw(true);
+              DOM.pipVideo.play().then(() => {
+                setTimeout(() => {
+                  if (!requestInFlight && !isPiPActive()) {
+                    DOM.pipVideo.pause();
+                  }
+                }, 120);
+              }).catch(() => {});
+            });
+          } catch (e) {
+            console.warn('PiP stream pre-warm deferred:', e);
+          }
+        }
+
+        function enterPiPNow() {
+          if (DOM.pipVideo.webkitSupportsPresentationMode?.('picture-in-picture')) {
+            DOM.pipVideo.webkitSetPresentationMode('picture-in-picture');
+            return true;
+          }
+          if (DOM.pipVideo.requestPictureInPicture && document.pictureInPictureEnabled) {
+            DOM.pipVideo.requestPictureInPicture().catch(err => {
+              Toast.show(`Could not open PiP: ${err.message}`, 'error', 3600);
+            });
+            return true;
+          }
+          return false;
+        }
+
+        function togglePiP() {
+          try {
+            if (isPiPActive()) {
+              if (document.exitPictureInPicture && document.pictureInPictureElement) {
+                document.exitPictureInPicture().catch(() => {});
+              } else if (DOM.pipVideo.webkitSetPresentationMode) {
+                DOM.pipVideo.webkitSetPresentationMode('inline');
+              }
+              return;
+            }
+
+            if (!DOM.pipVideo.srcObject) {
+              initPrewarmStream();
+            }
+
+            if (!DOM.pipVideo.srcObject) {
+              Toast.show('Your browser does not support canvas video PiP.', 'error', 3600);
+              return;
+            }
+
+            ensureAudioGraph();
+            if (audioCtx && audioCtx.state === 'suspended') {
+              audioCtx.resume().catch(() => {});
+            }
+
+            draw(true);
+            const playPromise = DOM.pipVideo.play();
+            if (playPromise) playPromise.catch(() => {});
+
+            if (DOM.pipVideo.readyState >= 1) {
+              if (!enterPiPNow()) {
+                const isStandalonePwa = window.navigator.standalone === true ||
+                  window.matchMedia?.('(display-mode: standalone)').matches;
+                Toast.show(
+                  isStandalonePwa
+                    ? 'iOS blocks floating PiP windows inside Home Screen web apps (open in Safari for PiP; background keep-alive is still active).'
+                    : 'Picture-in-Picture is not supported in this browser.',
+                  'error',
+                  4500
+                );
+              }
+            } else {
+              DOM.pipVideo.addEventListener('loadedmetadata', () => {
+                if (!enterPiPNow()) {
+                  Toast.show('Picture-in-Picture is unavailable in this browser mode.', 'error', 3600);
+                }
+              }, { once: true });
+            }
+
+            syncKeepAlive();
+          } catch (err) {
+            Toast.show(`PiP error: ${err.message}`, 'error', 3600);
+          }
+        }
+
+        function beginRequest(promptText, modelId) {
+          unlockAudioFromGesture();
+          requestInFlight = true;
+          pendingRawStream = '';
+          Object.assign(hud, {
+            status: 'THINKING',
+            text: `Command: "${promptText}"`,
+            model: modelId,
+            charsReceived: 0,
+            startTime: Date.now(),
+            durationSec: 0
+          });
+          syncKeepAlive();
+        }
+
+        // O(1) lightweight state update inside SSE loop; actual canvas draw runs on 500ms ticker
+        function queueProgress(rawStreamText, activeModel, primaryKey = 'chat_response') {
+          pendingRawStream = rawStreamText;
+          pendingPrimaryKey = primaryKey;
+          if (activeModel) hud.model = activeModel;
+          hud.charsReceived = rawStreamText.length;
+        }
+
+        function completeRequest(finalChatText, usedModel) {
+          const totalSec = hud.startTime ? Math.max(1, Math.round((Date.now() - hud.startTime) / 1000)) : 0;
+          requestInFlight = false;
+          pendingRawStream = '';
+          Object.assign(hud, {
+            status: 'DONE',
+            text: finalChatText,
+            model: usedModel || hud.model,
+            charsReceived: 0,
+            startTime: null,
+            durationSec: totalSec
+          });
+          syncKeepAlive();
+        }
+
+        function failRequest(errorText) {
+          requestInFlight = false;
+          pendingRawStream = '';
+          Object.assign(hud, {
+            status: 'ERROR',
+            text: errorText,
+            charsReceived: 0,
+            startTime: null,
+            durationSec: 0
+          });
+          syncKeepAlive();
+        }
+
+        function bind() {
+          initPrewarmStream();
+
+          const onFirstGesture = e => {
+            if (e.target?.closest?.('#pip-btn')) return;
+            unlockAudioFromGesture();
+            if (audioAttachedToStream) {
+              document.removeEventListener('click', onFirstGesture, true);
+              document.removeEventListener('touchend', onFirstGesture, true);
+              document.removeEventListener('keydown', onFirstGesture, true);
+            }
+          };
+          document.addEventListener('click', onFirstGesture, true);
+          document.addEventListener('touchend', onFirstGesture, true);
+          document.addEventListener('keydown', onFirstGesture, true);
+
+          DOM.pipVideo.addEventListener('enterpictureinpicture', () => {
+            renderButtonState();
+            syncKeepAlive();
+          });
+
+          DOM.pipVideo.addEventListener('leavepictureinpicture', () => {
+            renderButtonState();
+            if (!audioAttachedToStream) unlockAudioFromGesture();
+            syncKeepAlive();
+          });
+
+          DOM.pipVideo.addEventListener('webkitpresentationmodechanged', () => {
+            renderButtonState();
+            if (!isPiPActive() && !audioAttachedToStream) unlockAudioFromGesture();
+            syncKeepAlive();
+          });
+
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && !requestInFlight) {
+              document.title = CONFIG.APP_TITLE;
+            }
+          });
+        }
+
+        return {
+          bind,
+          togglePiP,
+          beginRequest,
+          queueProgress,
+          completeRequest,
+          failRequest
+        };
+      })();
+
+      // =========================================================================
+      // COLLAPSIBLE DRAWER SECTIONS & LIVE HEADER BADGES
+      // =========================================================================
+      const DrawerSections = (() => {
+        const WAKE_SHORT = { infinite: '∞', '90s': '90s', '30s': '30s', off: 'OFF' };
+        const sectionEls = Array.from(DOM.drawer.querySelectorAll('details[data-section]'));
+
+        function defaultOpenFor(id) {
+          if (id === 'setup') return !State.apiKey;
+          if (id === 'summary' || id === 'ledger') return true;
+          return false;
+        }
+
+        function setDetailsOpen(det, shouldOpen) {
+          if (det.open !== shouldOpen) {
+            det.dataset.expectedOpen = String(shouldOpen);
+            det.open = shouldOpen;
+          }
+        }
+
+        function syncFromState() {
+          for (const det of sectionEls) {
+            const id = det.dataset.section;
+            let shouldOpen = Object.prototype.hasOwnProperty.call(State.drawerSections, id)
+              ? Boolean(State.drawerSections[id])
+              : defaultOpenFor(id);
+
+            if (id === 'setup' && !State.apiKey) shouldOpen = true;
+            if (id === 'consolidate' && DOM.consolidateBtn.classList.contains('cancel-mode')) shouldOpen = true;
+            setDetailsOpen(det, shouldOpen);
+          }
+        }
+
+        function setAll(shouldOpen) {
+          for (const det of sectionEls) {
+            const id = det.dataset.section;
+            State.drawerSections[id] = shouldOpen;
+            setDetailsOpen(det, shouldOpen);
+          }
+          Store.setJson(STORAGE_KEYS.DRAWER_SECTIONS, State.drawerSections);
+        }
+
+        function revealElement(el) {
+          let node = el?.parentElement;
+          let changed = false;
+          while (node && node !== DOM.drawer) {
+            if (node.tagName === 'DETAILS' && !node.open) {
+              setDetailsOpen(node, true);
+              if (node.dataset.section) {
+                State.drawerSections[node.dataset.section] = true;
+                changed = true;
+              }
+            }
+            node = node.parentElement;
+          }
+          if (changed) {
+            Store.setJson(STORAGE_KEYS.DRAWER_SECTIONS, State.drawerSections);
+          }
+        }
+
+        function refreshSetupBadge() {
+          const drawerOpen = DOM.drawer.classList.contains('is-open');
+          const key = drawerOpen ? DOM.apiKeyInput.value.replace(/\s+/g, '') : State.apiKey;
+          const model = drawerOpen
+            ? (DOM.modelIdInput.value.trim() || CONFIG.DEFAULT_MODEL)
+            : State.modelId;
+
+          if (!key) {
+            DOM.badgeSetup.textContent = 'Key Needed';
+            DOM.badgeSetup.className = 'section-badge badge-warn';
+            return;
+          }
+
+          let shortModel = 'Auto Free';
+          if (model !== CONFIG.DEFAULT_MODEL) {
+            const base = model.replace(/:free$/i, '').split('/').pop();
+            shortModel = base.length > 16 ? `${base.slice(0, 15)}…` : base;
+          }
+
+          DOM.badgeSetup.textContent = `Key Set • ${shortModel} • ${WAKE_SHORT[State.wakeMode] || '∞'}`;
+          DOM.badgeSetup.className = 'section-badge badge-ok';
+        }
+
+        function bind() {
+          for (const det of sectionEls) {
+            det.addEventListener('toggle', () => {
+              if (String(det.open) === det.dataset.expectedOpen) {
+                delete det.dataset.expectedOpen;
+                return;
+              }
+              delete det.dataset.expectedOpen;
+              State.drawerSections[det.dataset.section] = det.open;
+              Store.setJson(STORAGE_KEYS.DRAWER_SECTIONS, State.drawerSections);
+            });
+          }
+
+          DOM.expandAllBtn.addEventListener('click', () => setAll(true));
+          DOM.collapseAllBtn.addEventListener('click', () => setAll(false));
+        }
+
+        return {
+          bind,
+          syncFromState,
+          revealElement,
+          refreshSetupBadge
+        };
+      })();
+
+      // =========================================================================
+      // SCREEN WAKE LOCK (INFINITE, 90s, 30s, OFF — RACE-SAFE)
+      // =========================================================================
+      const WakeLock = (() => {
+        const MODE_ORDER = ['infinite', '90s', '30s', 'off'];
+        const MODE_MS = { infinite: 0, '90s': 90000, '30s': 30000, off: 0 };
+        const MODE_SHORT = { infinite: '∞', '90s': '90s', '30s': '30s', off: 'OFF' };
+        const MODE_NAMES = {
+          infinite: 'Always On (∞)',
+          '90s': '90s idle timer',
+          '30s': '30s idle timer',
+          off: 'Off'
+        };
+
+        let sentinel = null;
+        let pendingRequest = null;
+        let idleTimerId = null;
+        let idleExpired = false;
+        let lastActivityTouch = 0;
+        let isBusyFn = () => false;
+
+        function renderControls() {
+          const mode = State.wakeMode;
+          const isHeld = sentinel !== null;
+
+          if (mode === 'off') {
+            DOM.wakeBadge.textContent = 'Awake: OFF';
+            DOM.wakeBadge.className = 'off';
+          } else if (idleExpired && !isHeld) {
+            DOM.wakeBadge.textContent = `Awake: ${MODE_SHORT[mode]} (Idle)`;
+            DOM.wakeBadge.className = 'idle';
+          } else if (isHeld) {
+            DOM.wakeBadge.textContent = `Awake: ${MODE_SHORT[mode]}`;
+            DOM.wakeBadge.className = '';
+          } else {
+            DOM.wakeBadge.textContent = `Awake: ${MODE_SHORT[mode]}`;
+            DOM.wakeBadge.className = 'off';
+          }
+
+          const buttons = DOM.wakeModeGroup.querySelectorAll('button[data-wake-mode]');
+          for (const btn of buttons) {
+            btn.classList.toggle('is-active', btn.dataset.wakeMode === mode);
+          }
+          DrawerSections.refreshSetupBadge();
+        }
+
+        async function releaseSentinel() {
+          clearTimeout(idleTimerId);
+          idleTimerId = null;
+          if (sentinel !== null) {
+            const current = sentinel;
+            sentinel = null;
+            try {
+              await current.release();
+            } catch (_) {}
+          }
+        }
+
+        function scheduleIdleCountdown() {
+          clearTimeout(idleTimerId);
+          idleTimerId = null;
+
+          const duration = MODE_MS[State.wakeMode];
+          if (!duration) return;
+
+          idleTimerId = setTimeout(async () => {
+            idleTimerId = null;
+            if (isBusyFn()) {
+              scheduleIdleCountdown();
+              return;
+            }
+            idleExpired = true;
+            await releaseSentinel();
+            renderControls();
+          }, duration);
+        }
+
+        async function request() {
+          if (State.wakeMode === 'off' || !('wakeLock' in navigator)) {
+            renderControls();
+            return;
+          }
+
+          idleExpired = false;
+          if (!sentinel && !pendingRequest) {
+            pendingRequest = navigator.wakeLock.request('screen')
+              .then(acquired => {
+                // Guard against mode switching to 'off' while async request was in flight
+                if (State.wakeMode === 'off') {
+                  acquired.release().catch(() => {});
+                  return;
+                }
+                sentinel = acquired;
+                sentinel.addEventListener('release', () => {
+                  if (sentinel === acquired) sentinel = null;
+                  renderControls();
+                });
+              })
+              .catch(() => {
+                sentinel = null;
+              })
+              .finally(() => {
+                pendingRequest = null;
+                renderControls();
+              });
+            await pendingRequest;
+          } else {
+            renderControls();
+          }
+
+          if (State.wakeMode !== 'off') {
+            scheduleIdleCountdown();
+          }
+        }
+
+        async function setMode(mode, showFeedback = true) {
+          if (!MODE_ORDER.includes(mode)) return;
+          State.wakeMode = mode;
+          idleExpired = false;
+          Store.set(STORAGE_KEYS.WAKE_MODE, mode);
+
+          if (mode === 'off') {
+            await releaseSentinel();
+            renderControls();
+          } else {
+            await request();
+          }
+
+          if (showFeedback) {
+            Toast.show(`Screen Wake Lock: ${MODE_NAMES[mode]}`, 'info', 2000);
+          }
+        }
+
+        function cycleMode() {
+          const idx = MODE_ORDER.indexOf(State.wakeMode);
+          const next = MODE_ORDER[(idx + 1) % MODE_ORDER.length];
+          setMode(next, true);
+        }
+
+        function onUserActivity(e) {
+          if (State.wakeMode === 'off') return;
+          if (e?.target?.closest?.('#wake-badge, [data-wake-mode]')) return;
+
+          const now = Date.now();
+          if (now - lastActivityTouch < 1500 && !idleExpired && sentinel) return;
+          lastActivityTouch = now;
+
+          if (!sentinel || idleExpired) {
+            request();
+          } else if (MODE_MS[State.wakeMode] > 0) {
+            scheduleIdleCountdown();
+          }
+        }
+
+        function ensureActive() {
+          if (State.wakeMode !== 'off') {
+            idleExpired = false;
+            request();
+          }
+        }
+
+        function bind(busyCheckFn) {
+          if (busyCheckFn) isBusyFn = busyCheckFn;
+          renderControls();
+
+          document.addEventListener('visibilitychange', () => {
+            if (State.wakeMode !== 'off' && document.visibilityState === 'visible') {
+              request();
+            }
+          });
+
+          document.addEventListener('pointerdown', onUserActivity, { passive: true });
+          document.addEventListener('keydown', onUserActivity, { passive: true });
+          DOM.chatContainer.addEventListener('scroll', onUserActivity, { passive: true });
+
+          DOM.wakeModeGroup.addEventListener('click', e => {
+            const btn = e.target.closest('button[data-wake-mode]');
+            if (!btn) return;
+            setMode(btn.dataset.wakeMode, true);
+          });
+        }
+
+        return { bind, request, cycleMode, setMode, ensureActive, renderControls };
+      })();
+
+      // =========================================================================
+      // CONTEXT & TOKEN BUDGET METER (LIVE PROMPT WEIGHT BREAKDOWN)
+      // =========================================================================
+      const TokenMeter = (() => {
+        const CONTRACT_IC_TOKENS = 115;
+        const CONTRACT_OOC_TOKENS = 75;
+        let rafId = null;
+
+        function estimateTokens(str, emptyPlaceholder = '') {
+          if (!str) return 0;
+          const trimmed = str.trim();
+          if (!trimmed || (emptyPlaceholder && trimmed === emptyPlaceholder)) return 0;
+          return Math.max(1, Math.ceil(trimmed.length / 4));
+        }
+
+        function renderNow() {
+          rafId = null;
+          const drawerOpen = DOM.drawer.classList.contains('is-open');
+          const rulesetText = drawerOpen ? DOM.rulesetInput.value : State.ruleset;
+          const summaryText = drawerOpen ? DOM.summaryInput.value : State.summary;
+          const ledgerText = drawerOpen ? DOM.ledgerInput.value : State.ledger;
+          const recentText = Chat.getSlidingWindow(CONFIG.SLIDING_WINDOW_TURNS, {
+            includeOoc: State.isOocMode
+          });
+
+          const rulesetTokens = estimateTokens(rulesetText);
+          const ledgerTokens = estimateTokens(ledgerText, DEFAULTS.LEDGER);
+          const summaryTokens = estimateTokens(summaryText, DEFAULTS.SUMMARY);
+          const recentTokens = estimateTokens(recentText, '(None)');
+          const contractOverhead = State.isOocMode ? CONTRACT_OOC_TOKENS : CONTRACT_IC_TOKENS;
+
+          const segments = [
+            { label: 'Ruleset', tokens: rulesetTokens, color: '#3b82f6' },
+            { label: 'Ledger', tokens: ledgerTokens, color: '#14b8a6' },
+            { label: 'Summary', tokens: summaryTokens, color: '#f59e0b' },
+            { label: 'Recent + Contract', tokens: recentTokens + contractOverhead, color: '#8b5cf6' }
+          ];
+
+          DOM.badgeRuleset.textContent = `~${rulesetTokens.toLocaleString()} tok`;
+          DOM.badgeSummary.textContent = `~${summaryTokens.toLocaleString()} tok`;
+          DOM.badgeLedger.textContent = `~${ledgerTokens.toLocaleString()} tok`;
+
+          const totalTokens = segments.reduce((sum, s) => sum + s.tokens, 0);
+          const budget = CONFIG.TOKEN_BUDGET_REF;
+          const pct = Math.round((totalTokens / budget) * 100);
+
+          DOM.tokenTotalLabel.textContent = `~${totalTokens.toLocaleString()} / ${budget.toLocaleString()} tok (${pct}%)`;
+          DOM.tokenTotalLabel.className = totalTokens >= 6500
+            ? 'token-total-badge badge-high'
+            : totalTokens >= 4000
+              ? 'token-total-badge badge-warn'
+              : 'token-total-badge';
+
+          DOM.tokenMeterBar.textContent = '';
+          const barDenom = Math.max(budget, totalTokens, 1);
+          for (const seg of segments) {
+            if (seg.tokens <= 0) continue;
+            const segEl = document.createElement('div');
+            segEl.className = 'token-seg';
+            segEl.style.width = `${Math.max(1, (seg.tokens / barDenom) * 100)}%`;
+            segEl.style.backgroundColor = seg.color;
+            DOM.tokenMeterBar.appendChild(segEl);
+          }
+
+          DOM.tokenLegend.textContent = '';
+          for (const seg of segments) {
+            const pill = document.createElement('span');
+            pill.className = 'token-pill';
+            const dot = document.createElement('span');
+            dot.className = 'token-dot';
+            dot.style.backgroundColor = seg.color;
+            pill.append(dot, document.createTextNode(`${seg.label}: ~${seg.tokens.toLocaleString()}`));
+            DOM.tokenLegend.appendChild(pill);
+          }
+
+          if (totalTokens >= 6500) {
+            DOM.tokenAdvice.className = 'token-advice advice-high';
+            DOM.tokenAdvice.textContent = 'Heavy prompt — free models may slow down or hit output limits. Run "Consolidate Memory Now" below!';
+          } else if (totalTokens >= 4000) {
+            DOM.tokenAdvice.className = 'token-advice advice-warn';
+            DOM.tokenAdvice.textContent = 'Moderate prompt size — consider running "Consolidate Memory Now" if Summary or Ledger has redundant history.';
+          } else {
+            DOM.tokenAdvice.className = 'token-advice advice-ok';
+            DOM.tokenAdvice.textContent = 'Healthy prompt weight — fast streaming and strong recall across free models.';
+          }
+        }
+
+        function scheduleRender() {
+          if (rafId === null) {
+            rafId = requestAnimationFrame(renderNow);
+          }
+        }
+
+        return { renderNow, scheduleRender };
+      })();
+
+      // =========================================================================
+      // DOCUMENTS, AUTO-ROLLING BACKUPS & MANUAL SAVE SLOTS
+      // =========================================================================
+      const Docs = (() => {
+        function buildSlotGrids() {
+          for (const docType of Object.keys(DOC_CONFIG)) {
+            const autoGrid = $(`auto-slots-${docType}`);
+            const manualGrid = $(`manual-slots-${docType}`);
+            const autoFrag = document.createDocumentFragment();
+            const manualFrag = document.createDocumentFragment();
+
+            for (let i = 0; i < CONFIG.SLOT_COUNT; i++) {
+              const autoBtn = document.createElement('button');
+              autoBtn.type = 'button';
+              autoBtn.className = 'slot-btn';
+              autoBtn.id = `auto-${docType}-${i}`;
+              autoBtn.dataset.action = 'restore-auto';
+              autoBtn.dataset.doc = docType;
+              autoBtn.dataset.slot = String(i);
+              autoFrag.appendChild(autoBtn);
+
+              const card = document.createElement('div');
+              card.className = 'slot-card';
+
+              const title = document.createElement('div');
+              title.className = 'slot-title';
+              title.id = `man-${docType}-label-${i}`;
+
+              const saveBtn = document.createElement('button');
+              saveBtn.type = 'button';
+              saveBtn.className = 'slot-btn save-action';
+              saveBtn.textContent = 'Save';
+              saveBtn.dataset.action = 'save-manual';
+              saveBtn.dataset.doc = docType;
+              saveBtn.dataset.slot = String(i);
+
+              const loadBtn = document.createElement('button');
+              loadBtn.type = 'button';
+              loadBtn.className = 'slot-btn';
+              loadBtn.textContent = 'Load';
+              loadBtn.dataset.action = 'load-manual';
+              loadBtn.dataset.doc = docType;
+              loadBtn.dataset.slot = String(i);
+
+              card.append(title, saveBtn, loadBtn);
+              manualFrag.appendChild(card);
+            }
+
+            autoGrid.appendChild(autoFrag);
+            manualGrid.appendChild(manualFrag);
+          }
+        }
+
+        function refreshSlotLabels(docType) {
+          const types = docType ? [docType] : Object.keys(DOC_CONFIG);
+          for (const type of types) {
+            const autos = State.autoSaves[type];
+            const manuals = State.manualSaves[type];
+            for (let i = 0; i < CONFIG.SLOT_COUNT; i++) {
+              const autoBtn = $(`auto-${type}-${i}`);
+              autoBtn.textContent = autos[i]
+                ? `Auto ${i + 1}\n(${autos[i].time})`
+                : `Auto ${i + 1}\n(Empty)`;
+
+              const manLbl = $(`man-${type}-label-${i}`);
+              manLbl.textContent = manuals[i]
+                ? `Slot ${i + 1}\n(${manuals[i].time})`
+                : `Slot ${i + 1}\n(Empty)`;
+            }
+
+            const autoCount = autos.filter(Boolean).length;
+            const manCount = manuals.filter(Boolean).length;
+            const backupBadge = type === 'summary' ? DOM.badgeSummaryBackups : DOM.badgeLedgerBackups;
+            backupBadge.textContent = `${autoCount}/${CONFIG.SLOT_COUNT} Auto • ${manCount}/${CONFIG.SLOT_COUNT} Manual`;
+          }
+        }
+
+        function setDocText(docType, text) {
+          const cfg = DOC_CONFIG[docType];
+          if (State[docType] !== text) {
+            State[docType] = text;
+            Store.set(cfg.storageKey, text, true);
+          }
+          cfg.inputEl.value = text;
+          if (cfg.popoutEl) cfg.popoutEl.value = text;
+          TokenMeter.scheduleRender();
+        }
+
+        function pushAutoSave(docType, text) {
+          const cfg = DOC_CONFIG[docType];
+          if (!text || text === cfg.defaultText) return;
+          const saves = State.autoSaves[docType];
+          if (saves[0]?.text === text) return; // Skip consecutive identical duplicates
+          saves.unshift({ time: formatShortTime(), text });
+          if (saves.length > CONFIG.SLOT_COUNT) saves.length = CONFIG.SLOT_COUNT;
+          Store.setJson(cfg.autoKey, saves);
+          refreshSlotLabels(docType);
+        }
+
+        function restoreAutoSave(docType, index) {
+          const cfg = DOC_CONFIG[docType];
+          const saves = State.autoSaves[docType];
+          const target = saves[index];
+          if (!target) {
+            Toast.show(`Auto backup ${index + 1} is empty.`);
+            return;
+          }
+          if (confirm(`Restore Auto Backup ${index + 1} (${target.time}) into ${cfg.label}?`)) {
+            const restoreText = target.text;
+            const outgoing = cfg.inputEl.value.trim() ? cfg.inputEl.value : State[docType];
+            if (outgoing && outgoing !== restoreText) {
+              pushAutoSave(docType, outgoing);
+            }
+            setDocText(docType, restoreText);
+            Toast.show(`Restored ${cfg.label} Auto Backup ${index + 1}`, 'success');
+          }
+        }
+
+        function saveManualSlot(docType, index) {
+          const cfg = DOC_CONFIG[docType];
+          const currentText = cfg.inputEl.value;
+          if (!currentText.trim()) {
+            Toast.show(`Cannot save an empty ${cfg.label}.`, 'error');
+            return;
+          }
+          const time = formatShortTime();
+          State.manualSaves[docType][index] = { time, text: currentText };
+          Store.setJson(cfg.manualKey, State.manualSaves[docType], true);
+          refreshSlotLabels(docType);
+          Toast.show(`Saved ${cfg.label} to Slot ${index + 1} (${time})`, 'success');
+        }
+
+        function loadManualSlot(docType, index) {
+          const cfg = DOC_CONFIG[docType];
+          const slot = State.manualSaves[docType][index];
+          if (!slot) {
+            Toast.show(`Manual Slot ${index + 1} is empty.`);
+            return;
+          }
+          if (confirm(`Overwrite current ${cfg.label} with Manual Slot ${index + 1} (${slot.time})?`)) {
+            const outgoing = cfg.inputEl.value.trim() ? cfg.inputEl.value : State[docType];
+            if (outgoing && outgoing !== slot.text) {
+              pushAutoSave(docType, outgoing);
+            }
+            setDocText(docType, slot.text);
+            Toast.show(`Loaded ${cfg.label} Slot ${index + 1}`, 'success');
+          }
+        }
+
+        function isDeleteSentinel(str) {
+          return !str || /^(?:\(remove(?:d)?\)|\(delete(?:d)?\)|DELETE|REMOVE|NONE)$/i.test(str);
+        }
+
+        function applySingleReplacement(sourceText, oldPart, newPart) {
+          const isDel = isDeleteSentinel(newPart);
+          const lines = sourceText.split('\n');
+          const normBullet = s => s.trim().replace(/^[-*•]\s*/, '');
+
+          for (let i = 0; i < lines.length; i++) {
+            const trimmedLine = lines[i].trim();
+            if (!trimmedLine) continue;
+            if (trimmedLine === oldPart || (oldPart.length >= 4 && normBullet(trimmedLine) === normBullet(oldPart))) {
+              if (isDel) {
+                lines.splice(i, 1);
+              } else {
+                const indent = lines[i].match(/^\s*/)[0];
+                lines[i] = `${indent}${newPart}`;
+              }
+              return { matched: true, text: lines.join('\n') };
+            }
+          }
+
+          if (oldPart.length >= 2) {
+            let idx = sourceText.indexOf(oldPart);
+            if (idx === -1 && oldPart.length >= 3) {
+              idx = sourceText.toLowerCase().indexOf(oldPart.toLowerCase());
+            }
+            if (idx !== -1) {
+              let updated = sourceText.slice(0, idx) + (isDel ? '' : newPart) + sourceText.slice(idx + oldPart.length);
+              if (isDel) {
+                updated = updated
+                  .replace(/\|\s*\|/g, '|')
+                  .replace(/,\s*,/g, ',')
+                  .replace(/(?:^\s*[|,]\s*|\s*[|,]\s*$)/gm, '');
+              }
+              return { matched: true, text: updated };
+            }
+          }
+
+          return { matched: false, text: sourceText };
+        }
+
+        function applyTextPatch(oldText, isDefault, patchBody) {
+          const rawLines = patchBody
+            .split('\n')
+            .map(l => l.trim())
+            .filter(Boolean);
+
+          if (rawLines.length === 0) return { ok: false, text: oldText };
+
+          if (isDefault) {
+            const initLines = [];
+            for (const line of rawLines) {
+              const appendMatch = /^(?:APPEND(?:_LINE)?|ADD(?:_LINE)?)\s*:\s*(.+)$/i.exec(line) ||
+                (!line.includes('=>') && !line.includes('->') ? /^\+\s+(.+)$/.exec(line) : null);
+              if (appendMatch) {
+                initLines.push(appendMatch[1].trim());
+                continue;
+              }
+              const arrowIdx = line.indexOf('=>') !== -1 ? line.indexOf('=>') : line.indexOf(' -> ');
+              if (arrowIdx !== -1) {
+                const sepLen = line[arrowIdx] === '=' ? 2 : 4;
+                const rhs = line.slice(arrowIdx + sepLen).trim();
+                if (!isDeleteSentinel(rhs)) initLines.push(rhs);
+              } else if (!/^(?:DELETE|REMOVE)(?:_LINE)?\s*:/i.test(line)) {
+                initLines.push(line);
+              }
+            }
+            const joined = initLines.join('\n').trim();
+            return joined ? { ok: true, text: joined } : { ok: false, text: oldText };
+          }
+
+          let working = oldText;
+          let appliedCount = 0;
+
+          for (const line of rawLines) {
+            if (/^(?:NO[_\s-]?CHANGE|NONE)\.?$/i.test(line)) continue;
+
+            const appendMatch = /^(?:APPEND(?:_LINE)?|ADD(?:_LINE)?)\s*:\s*(.+)$/i.exec(line) ||
+              (!line.includes('=>') && !line.includes('->') ? /^\+\s+(.+)$/.exec(line) : null);
+            if (appendMatch) {
+              const entry = appendMatch[1].trim();
+              if (entry && !working.includes(entry)) {
+                working = `${working.trimEnd()}\n${entry}`;
+              }
+              appliedCount++;
+              continue;
+            }
+
+            const delMatch = /^(?:DELETE|REMOVE)(?:_LINE)?\s*:\s*(.+)$/i.exec(line);
+            if (delMatch) {
+              const res = applySingleReplacement(working, delMatch[1].trim(), '');
+              if (res.matched) {
+                working = res.text;
+                appliedCount++;
+              }
+              continue;
+            }
+
+            const eqArrow = line.indexOf('=>');
+            const dashArrow = eqArrow === -1 ? line.indexOf(' -> ') : -1;
+            if (eqArrow !== -1 || dashArrow !== -1) {
+              const splitAt = eqArrow !== -1 ? eqArrow : dashArrow;
+              const sepLen = eqArrow !== -1 ? 2 : 4;
+              const oldPart = line.slice(0, splitAt).trim();
+              const newPart = line.slice(splitAt + sepLen).trim();
+              if (!oldPart) continue;
+
+              const res = applySingleReplacement(working, oldPart, newPart);
+              if (res.matched) {
+                working = res.text;
+                appliedCount++;
+              }
+            }
+          }
+
+          working = working.replace(/\n{3,}/g, '\n\n').trim();
+          return (appliedCount > 0 && working.length > 0)
+            ? { ok: true, text: working }
+            : { ok: false, text: oldText };
+        }
+
+        function applyAiUpdate(docType, rawValue) {
+          const cfg = DOC_CONFIG[docType];
+          const oldText = State[docType] || '';
+          const isDefault = !oldText.trim() || oldText === cfg.defaultText;
+          const rawText = JsonRecovery.normalizeToText(rawValue);
+
+          if (/^(?:NO[_\s-]?CHANGE|UNCHANGED|NONE)\.?$/i.test(rawText) || (rawText && rawText === oldText)) {
+            return true;
+          }
+
+          const appendMatch = /^(?:APPEND|ADD)\s*:\s*([\s\S]+)$/i.exec(rawText);
+          if (appendMatch) {
+            const delta = appendMatch[1].trim();
+            if (!delta || /^(?:NO[_\s-]?CHANGE|UNCHANGED|NONE)\.?$/i.test(delta)) return true;
+
+            if (isDefault) {
+              setDocText(docType, delta);
+              return true;
+            }
+            if (oldText.trimEnd().endsWith(delta)) return true;
+
+            const sep = (docType === 'ledger' || /^[-*•]\s/.test(delta)) ? '\n' : '\n\n';
+            const combined = `${oldText.trimEnd()}${sep}${delta}`;
+            pushAutoSave(docType, oldText);
+            setDocText(docType, combined);
+            return true;
+          }
+
+          const patchMatch = /^PATCH\s*:\s*([\s\S]+)$/i.exec(rawText);
+          if (patchMatch) {
+            const patchRes = applyTextPatch(oldText, isDefault, patchMatch[1]);
+            if (patchRes.ok) {
+              if (!isDefault && oldText !== patchRes.text) {
+                pushAutoSave(docType, oldText);
+              }
+              setDocText(docType, patchRes.text);
+              return true;
+            }
+            Chat.appendBubble(
+              'ai',
+              `[System Notice: Could not match AI patch for ${docType}, so your previous ${docType} was kept intact.]`
+            );
+            return false;
+          }
+
+          const newText = rawText.replace(/^(?:REWRITE|FULL)\s*:\s*/i, '').trim();
+          const isComplete =
+            newText.length > cfg.minLen &&
+            (isDefault || oldText.length < cfg.wipeGuardThreshold || newText.length >= oldText.length * 0.4);
+
+          if (isComplete) {
+            if (!isDefault && oldText !== newText) {
+              pushAutoSave(docType, oldText);
+            }
+            setDocText(docType, newText);
+            return true;
+          }
+
+          Chat.appendBubble(
+            'ai',
+            `[System Notice: The AI returned an incomplete ${docType} on this turn, so your previous ${docType} was automatically protected and kept intact.]`
+          );
+          return false;
+        }
+
+        return {
+          buildSlotGrids,
+          refreshSlotLabels,
+          setDocText,
+          pushAutoSave,
+          restoreAutoSave,
+          saveManualSlot,
+          loadManualSlot,
+          applyAiUpdate
+        };
+      })();
+
+      // =========================================================================
+      // CHAT DISPLAY, LIVE STREAMING BUBBLE, TRANSCRIPT & SLIDING WINDOW
+      // =========================================================================
+      const Chat = (() => {
+        function isNearBottom() {
+          const el = DOM.chatContainer;
+          return el.scrollHeight - el.scrollTop - el.clientHeight <= CONFIG.SCROLL_STICKY_PX;
+        }
+
+        function scrollToBottom(force = false) {
+          if (force || isNearBottom()) {
+            DOM.chatContainer.scrollTop = DOM.chatContainer.scrollHeight;
+          }
+        }
+
+        function trimDomBubbles() {
+          while (DOM.chatContainer.children.length > CONFIG.MAX_VISIBLE_BUBBLES) {
+            DOM.chatContainer.removeChild(DOM.chatContainer.firstChild);
+          }
+        }
+
+        function createBubbleElement(role, text, modelName = null, isOoc = false) {
+          const msgDiv = document.createElement('div');
+          const roleClass = role === 'user'
+            ? 'user-message'
+            : role === 'error' ? 'error-message' : 'ai-message';
+          msgDiv.className = `message ${roleClass}${isOoc && role !== 'error' ? ' ooc-message' : ''}`;
+
+          if (isOoc && role !== 'error') {
+            const oocBadge = document.createElement('div');
+            oocBadge.className = 'ooc-tag';
+            oocBadge.textContent = 'OOC • State Unchanged';
+            msgDiv.appendChild(oocBadge);
+          }
+
+          const textSpan = document.createElement('span');
+          textSpan.textContent = text;
+          msgDiv.appendChild(textSpan);
+
+          if (role === 'ai' && modelName) {
+            const modelTag = document.createElement('span');
+            modelTag.className = 'model-tag';
+            modelTag.textContent = `Model: ${modelName}`;
+            msgDiv.appendChild(modelTag);
+          }
+          return msgDiv;
+        }
+
+        function appendBubble(role, text, modelName = null, forceScroll = true, isOoc = false) {
+          const msgDiv = createBubbleElement(role, text, modelName, isOoc);
+          DOM.chatContainer.appendChild(msgDiv);
+          trimDomBubbles();
+          scrollToBottom(forceScroll);
+          return msgDiv;
+        }
+
+        function createStreamingBubble(isOoc = false) {
+          const msgDiv = document.createElement('div');
+          msgDiv.className = `message ai-message${isOoc ? ' ooc-message' : ''}`;
+
+          if (isOoc) {
+            const oocBadge = document.createElement('div');
+            oocBadge.className = 'ooc-tag';
+            oocBadge.textContent = 'OOC • State Unchanged';
+            msgDiv.appendChild(oocBadge);
+          }
+
+          const textSpan = document.createElement('span');
+          const statusSpan = document.createElement('span');
+          statusSpan.className = 'stream-status no-border';
+          statusSpan.textContent = isOoc ? 'Thinking (OOC)... (0s)' : 'Thinking... (0s)';
+
+          msgDiv.append(textSpan, statusSpan);
+          DOM.chatContainer.appendChild(msgDiv);
+          trimDomBubbles();
+          scrollToBottom(true);
+
+          const startTime = Date.now();
+          let latestRaw = '';
+          let latestModel = '';
+          let rafId = null;
+          let destroyed = false;
+
+          function renderFrame() {
+            rafId = null;
+            if (destroyed) return;
+
+            const wasSticky = isNearBottom();
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            const { phase, text } = latestRaw
+              ? JsonRecovery.extractLivePreview(latestRaw)
+              : { phase: 'thinking', text: '' };
+
+            if (textSpan.textContent !== text) {
+              textSpan.textContent = text;
+            }
+
+            statusSpan.classList.toggle('no-border', !text);
+            const modelSuffix = latestModel ? ` • ${latestModel}` : '';
+
+            if (phase === 'updating_docs' && !isOoc) {
+              statusSpan.textContent = `Updating summary & ledger... (${elapsed}s${modelSuffix})`;
+            } else if ((phase === 'streaming_chat' || phase === 'updating_docs') && text) {
+              statusSpan.textContent = `${isOoc ? 'Streaming (OOC)' : 'Streaming'}... (${elapsed}s${modelSuffix})`;
+            } else {
+              statusSpan.textContent = `${isOoc ? 'Thinking (OOC)' : 'Thinking'}... (${elapsed}s${modelSuffix})`;
+            }
+
+            if (wasSticky) {
+              DOM.chatContainer.scrollTop = DOM.chatContainer.scrollHeight;
+            }
+          }
+
+          function scheduleRender() {
+            if (!destroyed && rafId === null) {
+              rafId = requestAnimationFrame(renderFrame);
+            }
+          }
+
+          const tickInterval = setInterval(scheduleRender, 1000);
+
+          return {
+            update(rawText, modelName) {
+              latestRaw = rawText;
+              if (modelName) latestModel = modelName;
+              scheduleRender();
+            },
+            finalize(finalText, modelName) {
+              if (destroyed) return;
+              destroyed = true;
+              clearInterval(tickInterval);
+              if (rafId !== null) cancelAnimationFrame(rafId);
+
+              const wasSticky = isNearBottom();
+              textSpan.textContent = finalText;
+              if (modelName) {
+                statusSpan.className = 'model-tag';
+                statusSpan.textContent = `Model: ${modelName}`;
+              } else {
+                statusSpan.remove();
+              }
+              if (wasSticky) {
+                DOM.chatContainer.scrollTop = DOM.chatContainer.scrollHeight;
+              }
+            },
+            remove() {
+              if (destroyed) return;
+              destroyed = true;
+              clearInterval(tickInterval);
+              if (rafId !== null) cancelAnimationFrame(rafId);
+              msgDiv.remove();
+            }
+          };
+        }
+
+        function renderInitial() {
+          const slice = State.visualChat.slice(-CONFIG.MAX_VISIBLE_BUBBLES);
+          if (slice.length === 0) return;
+
+          const frag = document.createDocumentFragment();
+          for (const msg of slice) {
+            frag.appendChild(createBubbleElement(msg.role, msg.text, msg.model, Boolean(msg.ooc)));
+          }
+          DOM.chatContainer.appendChild(frag);
+          scrollToBottom(true);
+        }
+
+        function record(role, text, modelName = null, isOoc = false) {
+          const visualEntry = { role, text, model: modelName };
+          if (isOoc) visualEntry.ooc = true;
+          State.visualChat.push(visualEntry);
+          if (State.visualChat.length > CONFIG.MAX_VISIBLE_BUBBLES) {
+            State.visualChat = State.visualChat.slice(-CONFIG.MAX_VISIBLE_BUBBLES);
+          }
+          Store.setJson(STORAGE_KEYS.VISUAL_CHAT, State.visualChat);
+
+          const transcriptEntry = { role, text, model: modelName, time: formatLogTime() };
+          if (isOoc) transcriptEntry.ooc = true;
+          State.transcript.push(transcriptEntry);
+          if (State.transcript.length > CONFIG.MAX_STORED_TRANSCRIPT) {
+            State.transcript = State.transcript.slice(-CONFIG.MAX_STORED_TRANSCRIPT);
+          }
+          Store.setJson(STORAGE_KEYS.TRANSCRIPT, State.transcript);
+          TokenMeter.scheduleRender();
+        }
+
+        function trimOlderWindowText(text, maxChars = CONFIG.OLDER_TURN_CHAR_CAP) {
+          if (!text || text.length <= maxChars) return text;
+          const headLen = Math.floor(maxChars * 0.38);
+          const tailLen = maxChars - headLen - 7;
+          return `${text.slice(0, headLen).trimEnd()} [...] ${text.slice(-tailLen).trimStart()}`;
+        }
+
+        function getSlidingWindow(turnCount = CONFIG.SLIDING_WINDOW_TURNS, options = {}) {
+          const includeOoc = Boolean(options.includeOoc);
+          const target = turnCount * 2;
+          const collected = [];
+
+          for (let i = State.transcript.length - 1; i >= 0 && collected.length < target; i--) {
+            const entry = State.transcript[i];
+            if (entry.text.startsWith('[System Notice:')) continue;
+            if (!includeOoc && entry.ooc) continue;
+
+            const baseSpeaker = entry.role === 'user' ? 'PLAYER' : 'GM';
+            const speaker = entry.ooc ? `${baseSpeaker} [OOC]` : baseSpeaker;
+            const body = collected.length >= 2
+              ? trimOlderWindowText(entry.text)
+              : entry.text;
+            collected.push(`${speaker}: ${body}`);
+          }
+
+          if (collected.length === 0) return '(None)';
+          collected.reverse();
+          return collected.join('\n\n');
+        }
+
+        function clearVisual() {
+          if (confirm('Clear the visual chat bubbles on screen? Your Full Chat Log, Summary, Ledger, Notes, and Saves will NOT be deleted.')) {
+            State.visualChat = [];
+            Store.remove(STORAGE_KEYS.VISUAL_CHAT);
+            DOM.chatContainer.innerHTML = '';
+            UI.toggleDrawer(false, true);
+            Toast.show('Cleared visual chat bubbles', 'success');
+          }
+        }
+
+        return {
+          appendBubble,
+          createStreamingBubble,
+          renderInitial,
+          record,
+          getSlidingWindow,
+          clearVisual
+        };
+      })();
+
+      // =========================================================================
+      // OPENROUTER STREAMING CLIENT + UNIFIED IN-FLIGHT WATCHDOG MANAGER
+      // =========================================================================
+      const OpenRouter = (() => {
+        let activeTask = null; // { kind, controller, abortReason }
+
+        function formatDocForPrompt(text, defaultPlaceholder) {
+          const trimmed = (text || '').trim();
+          return (!trimmed || trimmed === defaultPlaceholder) ? '(Empty)' : trimmed;
+        }
+
+        function buildTurnPrompts(ruleset, summary, ledger, recentWindow, promptText) {
+          const systemPrompt = `=== RULESET ===
+${(ruleset || '').trim() || 'No specific rules provided.'}
+
+=== OUTPUT CONTRACT ===
+Obey the RULESET and maintain continuity with Ledger, Summary, and Recent Turns.
+Reply ONLY with one raw valid JSON object (no markdown fences, extra text, meta-commentary, or model names) with these 3 keys:
+{
+  "chat_response": "In-character narrative/mechanics response only.",
+  "updated_summary": "'NO_CHANGE' if no plot-worthy event occurred; 'APPEND: <1-3 concise sentences/bullets for this turn>' when adding new events to the end; or the full updated summary if earlier sections must be revised.",
+  "updated_ledger": "'NO_CHANGE' if stats/gear/party/quests/NPCs did not change; 'PATCH:\\n<exact old text> => <new text>' (one per line, or 'APPEND_LINE: <entry>' to add a line) for targeted updates; or the full updated ledger if restructuring."
+}
+Escape newlines inside JSON strings as \\n and quotes as \\".`;
+
+          // Prefix-cache optimized order: static Ledger first, then append-mostly Summary, then Recent & Action
+          const userPayload = `=== LEDGER ===
+${formatDocForPrompt(ledger, DEFAULTS.LEDGER)}
+
+=== SUMMARY ===
+${formatDocForPrompt(summary, DEFAULTS.SUMMARY)}
+
+=== RECENT TURNS ===
+${recentWindow}
+
+=== USER ACTION ===
+${promptText}`;
+
+          return { systemPrompt, userPayload };
+        }
+
+        function buildOocPrompts(ruleset, summary, ledger, recentWindow, promptText) {
+          const systemPrompt = `=== RULESET ===
+${(ruleset || '').trim() || 'No specific rules provided.'}
+
+=== OUT-OF-CHARACTER (OOC) CONTRACT ===
+Answer the player's Out-of-Character rules/scene question or GM note concisely using Ruleset, Ledger, Summary, and Recent Turns as read-only context. Do NOT advance the story or alter character state.
+Reply ONLY with one raw valid JSON object (no markdown fences or extra text):
+{
+  "chat_response": "Direct Out-of-Character answer or acknowledgment."
+}
+Escape newlines as \\n and quotes as \\".`;
+
+          const userPayload = `=== LEDGER (READ-ONLY) ===
+${formatDocForPrompt(ledger, DEFAULTS.LEDGER)}
+
+=== SUMMARY (READ-ONLY) ===
+${formatDocForPrompt(summary, DEFAULTS.SUMMARY)}
+
+=== RECENT TURNS ===
+${recentWindow}
+
+=== OOC QUESTION / NOTE ===
+${promptText}`;
+
+          return { systemPrompt, userPayload };
+        }
+
+        function buildConsolidationPrompts(ruleset, summary, ledger, recentWindow) {
+          const systemPrompt = `=== RULESET ===
+${(ruleset || '').trim() || 'No specific rules provided.'}
+
+=== MEMORY CONSOLIDATION CONTRACT (MAINTENANCE PASS ONLY) ===
+Perform a non-narrative maintenance pass on SUMMARY and LEDGER (do NOT advance the story, roll dice, or write dialogue):
+1. SUMMARY: Merge redundant phrasing and accumulated turn appends while preserving EVERY important plot thread, decision, consequence, location, quest state, hook, and any Ruleset section headers. Resolve minor contradictions using RECENT TURNS and LEDGER.
+2. LEDGER: Deduplicate items/NPCs, tidy formatting, and preserve ALL stats, HP, XP, currency, inventory, party, quests, NPCs, and Ruleset headers (or return 'NO_CHANGE' if already clean).
+Reply ONLY with one raw valid JSON object (no markdown fences or extra text) with these 3 keys:
+{
+  "change_notes": "Concise '- ' bullet list of what was cleaned up.",
+  "consolidated_summary": "Complete consolidated summary text.",
+  "consolidated_ledger": "'NO_CHANGE' if no cleanup needed; otherwise complete consolidated ledger text."
+}
+Escape newlines as \\n and quotes as \\".`;
+
+          const userPayload = `=== LEDGER ===
+${formatDocForPrompt(ledger, DEFAULTS.LEDGER)}
+
+=== SUMMARY ===
+${formatDocForPrompt(summary, DEFAULTS.SUMMARY)}
+
+=== RECENT TURNS (REFERENCE ONLY) ===
+${recentWindow}
+
+=== INSTRUCTION ===
+Consolidate and clean Summary and Ledger now without advancing the story.`;
+
+          return { systemPrompt, userPayload };
+        }
+
+        async function streamRaw({
+          freeModelsList,
+          cleanKey,
+          systemPrompt,
+          userPayload,
+          signal,
+          onActivity,
+          onProgress
+        }) {
+          for (const model of freeModelsList) {
+            if (!Validators.isFreeModel(model)) {
+              throw new Error(`Blocked non-free model "${model}". Only ":free" models or "openrouter/free" are permitted.`);
+            }
+          }
+
+          const requestBody = {
+            model: freeModelsList[0],
+            stream: true,
+            reasoning: { effort: 'low', exclude: true },
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userPayload }
+            ]
+          };
+
+          if (freeModelsList.length > 1) {
+            requestBody.models = freeModelsList.slice(0, 3);
+          }
+
+          const response = await fetch(CONFIG.OPENROUTER_URL, {
+            method: 'POST',
+            mode: 'cors',
+            credentials: 'omit',
+            signal,
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${cleanKey}`,
+              'X-Title': 'Command Console'
+            },
+            body: JSON.stringify(requestBody)
+          });
+
+          onActivity();
+
+          if (!response.ok) {
+            let errMessage = `HTTP ${response.status}`;
+            try {
+              const errJson = await response.json();
+              if (errJson?.error?.message) errMessage = errJson.error.message;
+            } catch (_) {}
+            const err = new Error(errMessage);
+            err.status = response.status;
+            throw err;
+          }
+
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder('utf-8');
+          const chunks = [];
+          let assembledText = '';
+          let buffer = '';
+          let actualModel = freeModelsList[0];
+
+          function processSseLine(line) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) return;
+            const jsonStr = trimmed.slice(5).trim();
+            if (!jsonStr || jsonStr === '[DONE]') return;
+
+            let chunkObj;
+            try {
+              chunkObj = JSON.parse(jsonStr);
+            } catch (_) {
+              return;
+            }
+
+            if (chunkObj.error?.message) {
+              throw new Error(chunkObj.error.message);
+            }
+            if (chunkObj.model) {
+              actualModel = chunkObj.model;
+            }
+            const deltaContent = chunkObj.choices?.[0]?.delta?.content;
+            if (deltaContent) {
+              chunks.push(deltaContent);
+              assembledText = chunks.join('');
+              onProgress?.(assembledText, actualModel);
+            }
+          }
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            onActivity();
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop();
+            for (const line of lines) processSseLine(line);
+          }
+
+          buffer += decoder.decode();
+          if (buffer.trim()) {
+            for (const line of buffer.split('\n')) processSseLine(line);
+          }
+
+          if (!assembledText) {
+            throw new Error('Empty stream received from OpenRouter.');
+          }
+
+          return {
+            parsedResult: JsonRecovery.parse(assembledText),
+            usedModel: actualModel
+          };
+        }
+
+        // Centralized request runner with stall & total watchdogs + single-flight lock
+        async function executeManagedStream({
+          kind,
+          modelId,
+          cleanKey,
+          systemPrompt,
+          userPayload,
+          pipLabel,
+          primaryKey = 'chat_response',
+          onProgress
+        }) {
+          if (activeTask) {
+            throw new Error('Another request is already running.');
+          }
+
+          const task = {
+            kind,
+            controller: new AbortController(),
+            abortReason: null
+          };
+          activeTask = task;
+
+          WakeLock.ensureActive();
+          BackgroundPiP.beginRequest(pipLabel, modelId);
+
+          let stallTimerId = null;
+          const resetStallTimer = () => {
+            clearTimeout(stallTimerId);
+            stallTimerId = setTimeout(() => {
+              if (activeTask === task) {
+                task.abortReason = 'STALL_TIMEOUT';
+                task.controller.abort();
+              }
+            }, CONFIG.STREAM_STALL_TIMEOUT_MS);
+          };
+          resetStallTimer();
+
+          const maxTotalTimerId = setTimeout(() => {
+            if (activeTask === task) {
+              task.abortReason = 'TOTAL_TIMEOUT';
+              task.controller.abort();
+            }
+          }, CONFIG.MAX_TOTAL_REQUEST_MS);
+
+          try {
+            return await streamRaw({
+              freeModelsList: Validators.resolveFreeModelsList(modelId),
+              cleanKey,
+              systemPrompt,
+              userPayload,
+              signal: task.controller.signal,
+              onActivity: resetStallTimer,
+              onProgress: (rawStream, activeModel) => {
+                BackgroundPiP.queueProgress(rawStream, activeModel, primaryKey);
+                onProgress?.(rawStream, activeModel);
+              }
+            });
+          } catch (error) {
+            if (error.name === 'AbortError' || task.abortReason) {
+              const mapped = new Error(
+                task.abortReason === 'STALL_TIMEOUT'
+                  ? 'Stream stalled with no data for 60 seconds.'
+                  : task.abortReason === 'TOTAL_TIMEOUT'
+                    ? 'Request exceeded the 3-minute limit.'
+                    : 'Request canceled.'
+              );
+              mapped.isAbort = true;
+              mapped.abortReason = task.abortReason || 'USER_CANCEL';
+              throw mapped;
+            }
+            throw error;
+          } finally {
+            clearTimeout(stallTimerId);
+            clearTimeout(maxTotalTimerId);
+            if (activeTask === task) {
+              activeTask = null;
+            }
+          }
+        }
+
+        function cancelActive(expectedKind) {
+          if (!activeTask) return false;
+          if (expectedKind && activeTask.kind !== expectedKind) return false;
+          activeTask.abortReason = 'USER_CANCEL';
+          activeTask.controller.abort();
+          return true;
+        }
+
+        function getActiveKind() {
+          return activeTask ? activeTask.kind : null;
+        }
+
+        return {
+          buildTurnPrompts,
+          buildOocPrompts,
+          buildConsolidationPrompts,
+          executeManagedStream,
+          cancelActive,
+          isBusy: () => Boolean(activeTask),
+          getActiveKind
+        };
+      })();
+
+      // =========================================================================
+      // ONE-TAP MEMORY CONSOLIDATION, SNAPSHOT ROLLBACK & DIFF VIEWER
+      // =========================================================================
+      const Consolidator = (() => {
+        let activeTab = 'summary'; // 'summary' | 'ledger'
+        let viewMode = 'inline';   // 'inline' | 'compare'
+        let cachedAnalyses = null;
+
+        function formatDeltaLabel(beforeStr, afterStr) {
+          const bLen = (beforeStr || '').length;
+          const aLen = (afterStr || '').length;
+          if (beforeStr === afterStr) return `${aLen.toLocaleString()} chars (Unchanged)`;
+          const pct = bLen > 0 ? Math.round(((aLen - bLen) / bLen) * 100) : 0;
+          const sign = pct > 0 ? '+' : '';
+          return `${bLen.toLocaleString()} → ${aLen.toLocaleString()} chars (${sign}${pct}%)`;
+        }
+
+        function refreshConsolidateBadge(running = false) {
+          if (running) {
+            DOM.badgeConsolidate.textContent = 'Running…';
+            DOM.badgeConsolidate.className = 'section-badge badge-warn';
+            return;
+          }
+          const snap = State.consolidationSnapshot;
+          if (!snap) {
+            DOM.badgeConsolidate.textContent = 'Ready';
+            DOM.badgeConsolidate.className = 'section-badge';
+          } else if (snap.rolledBack) {
+            DOM.badgeConsolidate.textContent = 'Rolled Back';
+            DOM.badgeConsolidate.className = 'section-badge badge-warn';
+          } else {
+            DOM.badgeConsolidate.textContent = `Last: ${snap.shortTime || snap.time}`;
+            DOM.badgeConsolidate.className = 'section-badge badge-ok';
+          }
+        }
+
+        function setRunningUi(running, statusMsg = '') {
+          DOM.consolidateBtn.textContent = running ? 'Cancel Consolidation' : 'Consolidate Memory Now';
+          DOM.consolidateBtn.classList.toggle('cancel-mode', running);
+          DOM.consolidateStatus.textContent = statusMsg;
+          DOM.consolidateStatus.classList.toggle('is-visible', Boolean(statusMsg));
+          refreshConsolidateBadge(running);
+        }
+
+        function renderDrawerSnapshot() {
+          refreshConsolidateBadge(DOM.consolidateBtn.classList.contains('cancel-mode'));
+          const snap = State.consolidationSnapshot;
+          if (!snap) {
+            DOM.consolidationSnapshotBox.classList.remove('is-visible');
+            return;
+          }
+
+          DOM.consolidationSnapshotBox.classList.add('is-visible');
+          const sumChanged = snap.beforeSummary !== snap.afterSummary;
+          const ledChanged = snap.beforeLedger !== snap.afterLedger;
+          const statusSuffix = snap.rolledBack ? ' • Rolled Back' : '';
+          const changeBrief = !sumChanged && !ledChanged
+            ? 'Already clean (0 changes)'
+            : `Summary: ${formatDeltaLabel(snap.beforeSummary, snap.afterSummary)} • Ledger: ${formatDeltaLabel(snap.beforeLedger, snap.afterLedger)}`;
+
+          DOM.consolidationMeta.textContent = `Last pass (${snap.shortTime || snap.time})${statusSuffix}\n${changeBrief}`;
+          DOM.rollbackConsolidationBtn.disabled = Boolean(snap.rolledBack);
+          DOM.rollbackConsolidationBtn.textContent = snap.rolledBack ? 'Rolled Back' : 'Rollback to Before';
+        }
+
+        function renderModalBody() {
+          const snap = State.consolidationSnapshot;
+          if (!snap) return;
+
+          if (!cachedAnalyses || cachedAnalyses.snapRef !== snap) {
+            cachedAnalyses = {
+              snapRef: snap,
+              summary: DiffEngine.analyze(snap.beforeSummary, snap.afterSummary),
+              ledger: DiffEngine.analyze(snap.beforeLedger, snap.afterLedger)
+            };
+          }
+
+          const sumA = cachedAnalyses.summary;
+          const ledA = cachedAnalyses.ledger;
+
+          DOM.diffTabSummary.textContent = sumA.changed
+            ? `Summary (+${sumA.addedCount} / -${sumA.removedCount})`
+            : 'Summary (Unchanged)';
+          DOM.diffTabLedger.textContent = ledA.changed
+            ? `Ledger (+${ledA.addedCount} / -${ledA.removedCount})`
+            : 'Ledger (Unchanged)';
+
+          DOM.diffTabSummary.classList.toggle('is-active', activeTab === 'summary');
+          DOM.diffTabLedger.classList.toggle('is-active', activeTab === 'ledger');
+          DOM.diffModeInline.classList.toggle('is-active', viewMode === 'inline');
+          DOM.diffModeCompare.classList.toggle('is-active', viewMode === 'compare');
+
+          DOM.modalRollbackBtn.disabled = Boolean(snap.rolledBack);
+          DOM.modalRollbackBtn.textContent = snap.rolledBack ? 'Rolled Back' : 'Rollback';
+
+          DOM.consolidationStatsRow.textContent = '';
+          const badges = [
+            `Time: ${snap.time}`,
+            `Summary: ${formatDeltaLabel(snap.beforeSummary, snap.afterSummary)}`,
+            `Ledger: ${formatDeltaLabel(snap.beforeLedger, snap.afterLedger)}`
+          ];
+          if (snap.model) badges.push(`Model: ${snap.model}`);
+
+          for (const bText of badges) {
+            const b = document.createElement('span');
+            b.className = 'diff-badge';
+            b.textContent = bText;
+            DOM.consolidationStatsRow.appendChild(b);
+          }
+
+          if (snap.rolledBack) {
+            const rb = document.createElement('span');
+            rb.className = 'diff-badge rolled-back';
+            rb.textContent = 'Rolled Back to Original';
+            DOM.consolidationStatsRow.appendChild(rb);
+          }
+
+          DOM.consolidationNotesText.textContent = snap.changeNotes || 'Consolidation complete.';
+
+          DOM.consolidationDiffView.textContent = '';
+          const isSummary = activeTab === 'summary';
+          const beforeDoc = isSummary ? snap.beforeSummary : snap.beforeLedger;
+          const afterDoc = isSummary ? snap.afterSummary : snap.afterLedger;
+          const analysis = isSummary ? sumA : ledA;
+
+          if (viewMode === 'inline') {
+            DOM.consolidationDiffView.appendChild(DiffEngine.renderDiffDom(analysis));
+          } else {
+            DOM.consolidationDiffView.appendChild(DiffEngine.renderBeforeAfterDom(beforeDoc, afterDoc));
+          }
+          DOM.consolidationDiffView.scrollTop = 0;
+        }
+
+        function openModal(initialTab) {
+          if (!State.consolidationSnapshot) {
+            Toast.show('No consolidation pass recorded yet.');
+            return;
+          }
+          if (initialTab) activeTab = initialTab;
+          else {
+            const sumChanged = State.consolidationSnapshot.beforeSummary !== State.consolidationSnapshot.afterSummary;
+            const ledChanged = State.consolidationSnapshot.beforeLedger !== State.consolidationSnapshot.afterLedger;
+            activeTab = (!sumChanged && ledChanged) ? 'ledger' : 'summary';
+          }
+          renderModalBody();
+          DOM.consolidationModal.classList.add('is-open');
+        }
+
+        function closeModal() {
+          DOM.consolidationModal.classList.remove('is-open');
+        }
+
+        function rollback() {
+          const snap = State.consolidationSnapshot;
+          if (!snap || snap.rolledBack) return;
+
+          const label = snap.shortTime || snap.time;
+          if (!confirm(`Roll back Summary and Ledger to their exact state before the ${label} consolidation?`)) {
+            return;
+          }
+
+          if (State.summary && State.summary !== snap.afterSummary && State.summary !== snap.beforeSummary) {
+            Docs.pushAutoSave('summary', State.summary);
+          }
+          if (State.ledger && State.ledger !== snap.afterLedger && State.ledger !== snap.beforeLedger) {
+            Docs.pushAutoSave('ledger', State.ledger);
+          }
+
+          Docs.setDocText('summary', snap.beforeSummary);
+          Docs.setDocText('ledger', snap.beforeLedger);
+
+          snap.rolledBack = true;
+          cachedAnalyses = null;
+          Store.setJson(STORAGE_KEYS.CONSOLIDATION_SNAPSHOT, snap, true);
+
+          Docs.refreshSlotLabels();
+          renderDrawerSnapshot();
+          if (DOM.consolidationModal.classList.contains('is-open')) {
+            renderModalBody();
+          }
+          Toast.show('Rolled back to pre-consolidation Summary & Ledger!', 'success', 3200);
+        }
+
+        async function runConsolidation() {
+          if (OpenRouter.getActiveKind() === 'consolidate') {
+            OpenRouter.cancelActive('consolidate');
+            return;
+          }
+          if (OpenRouter.isBusy()) {
+            Toast.show('Wait for the active chat turn to finish first.', 'error', 3200);
+            return;
+          }
+
+          const check = Validators.validateCredentials(DOM.apiKeyInput.value, DOM.modelIdInput.value, true);
+          if (!check.ok) {
+            const targetInput = check.field === 'key' ? DOM.apiKeyInput : DOM.modelIdInput;
+            DrawerSections.revealElement(targetInput);
+            targetInput.focus();
+            Toast.show(check.error, 'error', 3800);
+            return;
+          }
+
+          const currentRuleset = DOM.rulesetInput.value;
+          const oldSummary = DOM.summaryInput.value.trim() || DEFAULTS.SUMMARY;
+          const oldLedger = DOM.ledgerInput.value.trim() || DEFAULTS.LEDGER;
+
+          const summaryEmpty = !oldSummary || oldSummary === DEFAULTS.SUMMARY;
+          const ledgerEmpty = !oldLedger || oldLedger === DEFAULTS.LEDGER;
+          if (summaryEmpty && ledgerEmpty) {
+            Toast.show('Nothing to consolidate yet — play a few turns first.', 'info', 3200);
+            return;
+          }
+
+          // Commit drawer settings/docs before running maintenance
+          if (State.apiKey !== check.cleanKey) {
+            State.apiKey = check.cleanKey;
+            Store.set(STORAGE_KEYS.API_KEY, State.apiKey, true);
+          }
+          if (State.modelId !== check.cleanModel) {
+            State.modelId = check.cleanModel;
+            Store.set(STORAGE_KEYS.MODEL_ID, State.modelId, true);
+          }
+          if (State.ruleset !== currentRuleset) {
+            State.ruleset = currentRuleset;
+            Store.set(STORAGE_KEYS.RULESET, State.ruleset, true);
+          }
+          Docs.setDocText('summary', oldSummary);
+          Docs.setDocText('ledger', oldLedger);
+
+          setRunningUi(true, '⏳ Consolidating memory... (0s)');
+          const startTime = Date.now();
+          let latestPreviewNotes = '';
+          let latestModel = '';
+          let statusRafId = null;
+
+          const renderStatus = () => {
+            statusRafId = null;
+            if (OpenRouter.getActiveKind() !== 'consolidate') return;
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            const modelTag = latestModel ? ` • ${latestModel}` : '';
+            const preview = latestPreviewNotes ? `\n${latestPreviewNotes}` : '';
+            DOM.consolidateStatus.textContent = `⏳ Consolidating memory... (${elapsed}s${modelTag})${preview}`;
+          };
+
+          const scheduleStatus = () => {
+            if (statusRafId === null) statusRafId = requestAnimationFrame(renderStatus);
+          };
+
+          const tickId = setInterval(scheduleStatus, 1000);
+
+          try {
+            const { systemPrompt, userPayload } = OpenRouter.buildConsolidationPrompts(
+              State.ruleset,
+              oldSummary,
+              oldLedger,
+              Chat.getSlidingWindow(CONFIG.SLIDING_WINDOW_TURNS, { includeOoc: false })
+            );
+
+            const { parsedResult, usedModel } = await OpenRouter.executeManagedStream({
+              kind: 'consolidate',
+              modelId: State.modelId,
+              cleanKey: check.cleanKey,
+              systemPrompt,
+              userPayload,
+              pipLabel: 'Consolidate Memory (Summary & Ledger)',
+              primaryKey: 'change_notes',
+              onProgress: (rawStream, activeModel) => {
+                if (activeModel) latestModel = activeModel;
+                const { text } = JsonRecovery.extractLivePreview(rawStream, 'change_notes');
+                if (text) latestPreviewNotes = text;
+                scheduleStatus();
+              }
+            });
+
+            let changeNotes = JsonRecovery.normalizeToText(parsedResult.change_notes);
+            const candidateSummary = JsonRecovery.normalizeToText(parsedResult.consolidated_summary);
+            const candidateLedger = JsonRecovery.normalizeToText(parsedResult.consolidated_ledger);
+
+            let finalSummary = oldSummary;
+            if (!summaryEmpty) {
+              const validSummary = candidateSummary.length >= 20 &&
+                candidateSummary !== DEFAULTS.SUMMARY &&
+                (oldSummary.length < 120 || candidateSummary.length >= oldSummary.length * 0.25);
+
+              if (!validSummary) {
+                throw new Error('Model returned an incomplete summary; your documents were kept untouched.');
+              }
+              finalSummary = candidateSummary;
+            } else if (candidateSummary && candidateSummary !== DEFAULTS.SUMMARY && candidateSummary.length >= 20) {
+              finalSummary = candidateSummary;
+            }
+
+            let finalLedger = oldLedger;
+            if (!ledgerEmpty && candidateLedger && candidateLedger !== 'NO_CHANGE' && candidateLedger !== oldLedger) {
+              const validLedger = candidateLedger.length >= 15 &&
+                candidateLedger !== DEFAULTS.LEDGER &&
+                (oldLedger.length < 100 || candidateLedger.length >= oldLedger.length * 0.3);
+
+              if (validLedger) {
+                finalLedger = candidateLedger;
+              } else {
+                changeNotes = `${changeNotes ? changeNotes + '\n' : ''}- [Safeguard] AI returned a truncated ledger, so your original ledger was preserved.`;
+              }
+            }
+
+            const sumChanged = finalSummary !== oldSummary;
+            const ledChanged = finalLedger !== oldLedger;
+
+            if (!changeNotes) {
+              changeNotes = (!sumChanged && !ledChanged)
+                ? '- Summary and Ledger were already clean; no changes needed.'
+                : '- Consolidated phrasing, removed redundancies, and tidied structure.';
+            }
+
+            if (sumChanged) {
+              Docs.pushAutoSave('summary', oldSummary);
+              Docs.setDocText('summary', finalSummary);
+            }
+            if (ledChanged) {
+              Docs.pushAutoSave('ledger', oldLedger);
+              Docs.setDocText('ledger', finalLedger);
+            }
+
+            State.consolidationSnapshot = {
+              time: formatLogTime(),
+              shortTime: formatShortTime(),
+              model: usedModel,
+              changeNotes,
+              beforeSummary: oldSummary,
+              afterSummary: finalSummary,
+              beforeLedger: oldLedger,
+              afterLedger: finalLedger,
+              rolledBack: false
+            };
+            cachedAnalyses = null;
+            Store.setJson(STORAGE_KEYS.CONSOLIDATION_SNAPSHOT, State.consolidationSnapshot, true);
+
+            Docs.refreshSlotLabels();
+            renderDrawerSnapshot();
+            BackgroundPiP.completeRequest(changeNotes, usedModel);
+
+            setRunningUi(false, '');
+            Toast.show('Memory consolidated! Reviewing changes...', 'success', 3000);
+            openModal();
+          } catch (error) {
+            const errMsg = error.isAbort
+              ? `${error.message} Your documents were not changed.`
+              : (error.message || 'Unknown error');
+            BackgroundPiP.failRequest(errMsg);
+            setRunningUi(false, `⚠️ ${errMsg}`);
+            Toast.show(errMsg, 'error', 4000);
+          } finally {
+            clearInterval(tickId);
+            if (statusRafId !== null) cancelAnimationFrame(statusRafId);
+            if (OpenRouter.getActiveKind() !== 'consolidate') {
+              if (DOM.consolidateBtn.classList.contains('cancel-mode')) {
+                setRunningUi(false, DOM.consolidateStatus.textContent);
+              }
+            }
+          }
+        }
+
+        function bind() {
+          DOM.consolidateBtn.addEventListener('click', runConsolidation);
+          DOM.viewConsolidationBtn.addEventListener('click', () => openModal());
+          DOM.rollbackConsolidationBtn.addEventListener('click', rollback);
+          DOM.modalRollbackBtn.addEventListener('click', rollback);
+          DOM.closeConsolidationBtn.addEventListener('click', closeModal);
+
+          DOM.diffTabSummary.addEventListener('click', () => {
+            activeTab = 'summary';
+            renderModalBody();
+          });
+          DOM.diffTabLedger.addEventListener('click', () => {
+            activeTab = 'ledger';
+            renderModalBody();
+          });
+          DOM.diffModeInline.addEventListener('click', () => {
+            viewMode = 'inline';
+            renderModalBody();
+          });
+          DOM.diffModeCompare.addEventListener('click', () => {
+            viewMode = 'compare';
+            renderModalBody();
+          });
+        }
+
+        return {
+          bind,
+          renderDrawerSnapshot,
+          closeModal
+        };
+      })();
+
+      // =========================================================================
+      // UI CONTROLLER (POP-OUTS, DRAWER, TRANSCRIPT, INPUT, SEND WORKFLOW)
+      // =========================================================================
+      const UI = (() => {
+        function createDebouncedSaver(saveFn) {
+          let timerId = null;
+          return {
+            schedule() {
+              clearTimeout(timerId);
+              timerId = setTimeout(() => {
+                timerId = null;
+                saveFn();
+              }, CONFIG.AUTOSAVE_DEBOUNCE_MS);
+            },
+            flush() {
+              if (timerId !== null) {
+                clearTimeout(timerId);
+                timerId = null;
+                saveFn();
+              }
+            }
+          };
+        }
+
+        const ledgerSaver = createDebouncedSaver(() => {
+          const val = DOM.ledgerPopoutTextarea.value;
+          if (val !== State.ledger) {
+            State.ledger = val;
+            Store.set(STORAGE_KEYS.LEDGER, val, true);
+            DOM.ledgerInput.value = val;
+            TokenMeter.scheduleRender();
+          }
+        });
+
+        const notesSaver = createDebouncedSaver(() => {
+          const val = DOM.notesTextarea.value;
+          if (val !== State.notes) {
+            State.notes = val;
+            Store.set(STORAGE_KEYS.NOTES, val);
+          }
+        });
+
+        function flushAllPendingEdits() {
+          ledgerSaver.flush();
+          notesSaver.flush();
+        }
+
+        function autoResizeInput() {
+          if (!DOM.userInput.value) {
+            DOM.userInput.style.height = '44px';
+            DOM.userInput.style.overflowY = 'hidden';
+            return;
+          }
+          DOM.userInput.style.height = '44px';
+          const sh = DOM.userInput.scrollHeight;
+          DOM.userInput.style.height = `${Math.min(sh, 88)}px`;
+          DOM.userInput.style.overflowY = sh > 88 ? 'auto' : 'hidden';
+        }
+
+        function setPopoutUiState(target, isOpen) {
+          const isLedger = target === 'ledger';
+          const panel = isLedger ? DOM.ledgerPopout : DOM.notesPopout;
+          const btn = isLedger ? DOM.ledgerToggleBtn : DOM.notesToggleBtn;
+          panel.classList.toggle('is-open', isOpen);
+          btn.classList.toggle('is-active', isOpen);
+          btn.setAttribute('aria-expanded', String(isOpen));
+        }
+
+        function togglePopout(target, forceState) {
+          const isLedger = target === 'ledger';
+          const openEl = isLedger ? DOM.ledgerPopout : DOM.notesPopout;
+          const willOpen = typeof forceState === 'boolean'
+            ? forceState
+            : !openEl.classList.contains('is-open');
+
+          if (willOpen) {
+            if (isLedger) {
+              notesSaver.flush();
+              DOM.ledgerPopoutTextarea.value = State.ledger;
+              setPopoutUiState('notes', false);
+            } else {
+              ledgerSaver.flush();
+              DOM.notesTextarea.value = State.notes;
+              setPopoutUiState('ledger', false);
+            }
+            setPopoutUiState(target, true);
+          } else {
+            (isLedger ? ledgerSaver : notesSaver).flush();
+            setPopoutUiState(target, false);
+          }
+        }
+
+        function hasUnsavedDrawerEdits() {
+          if (!DOM.drawer.classList.contains('is-open')) return false;
+          const keyInDrawer = DOM.apiKeyInput.value.replace(/\s+/g, '');
+          const modelInDrawer = DOM.modelIdInput.value.trim() || CONFIG.DEFAULT_MODEL;
+          return (
+            keyInDrawer !== State.apiKey ||
+            modelInDrawer !== State.modelId ||
+            DOM.rulesetInput.value !== State.ruleset ||
+            DOM.summaryInput.value !== State.summary ||
+            DOM.ledgerInput.value !== State.ledger
+          );
+        }
+
+        function toggleDrawer(forceState, skipUnsavedGuard = false) {
+          flushAllPendingEdits();
+
+          const isOpen = DOM.drawer.classList.contains('is-open');
+          const willOpen = typeof forceState === 'boolean' ? forceState : !isOpen;
+
+          if (!willOpen && isOpen && !skipUnsavedGuard && hasUnsavedDrawerEdits()) {
+            if (!confirm('You have unsaved edits in Setup & Documents. Discard changes?')) {
+              return;
+            }
+          }
+
+          if (willOpen) {
+            setPopoutUiState('ledger', false);
+            setPopoutUiState('notes', false);
+            DOM.apiKeyInput.value = State.apiKey;
+            DOM.modelIdInput.value = State.modelId;
+            DOM.rulesetInput.value = State.ruleset;
+            DOM.summaryInput.value = State.summary;
+            DOM.ledgerInput.value = State.ledger;
+            DrawerSections.syncFromState();
+            Docs.refreshSlotLabels();
+            Consolidator.renderDrawerSnapshot();
+            WakeLock.renderControls();
+          }
+
+          DOM.drawer.classList.toggle('is-open', willOpen);
+          if (willOpen) {
+            DrawerSections.refreshSetupBadge();
+            TokenMeter.renderNow();
+          }
+        }
+
+        function saveDrawerDocuments() {
+          const check = Validators.validateCredentials(DOM.apiKeyInput.value, DOM.modelIdInput.value, false);
+          if (!check.ok) {
+            const targetInput = check.field === 'key' ? DOM.apiKeyInput : DOM.modelIdInput;
+            DrawerSections.revealElement(targetInput);
+            targetInput.focus();
+            Toast.show(check.error, 'error', 4000);
+            return;
+          }
+
+          if (State.summary && State.summary !== DOM.summaryInput.value) {
+            Docs.pushAutoSave('summary', State.summary);
+          }
+          if (State.ledger && State.ledger !== DOM.ledgerInput.value) {
+            Docs.pushAutoSave('ledger', State.ledger);
+          }
+
+          if (State.apiKey !== check.cleanKey) {
+            State.apiKey = check.cleanKey;
+            Store.set(STORAGE_KEYS.API_KEY, State.apiKey, true);
+          }
+          if (State.modelId !== check.cleanModel) {
+            State.modelId = check.cleanModel;
+            Store.set(STORAGE_KEYS.MODEL_ID, State.modelId, true);
+          }
+          if (State.ruleset !== DOM.rulesetInput.value) {
+            State.ruleset = DOM.rulesetInput.value;
+            Store.set(STORAGE_KEYS.RULESET, State.ruleset, true);
+          }
+
+          Docs.setDocText('summary', DOM.summaryInput.value);
+          Docs.setDocText('ledger', DOM.ledgerInput.value);
+
+          Docs.refreshSlotLabels();
+          toggleDrawer(false, true);
+          Toast.show('Settings & documents saved!', 'success');
+        }
+
+        function openTranscriptModal() {
+          DOM.transcriptText.value = State.transcript.length === 0
+            ? 'No messages recorded yet.'
+            : State.transcript.map(entry => {
+                const oocLabel = entry.ooc ? ' [OOC]' : '';
+                const speaker = entry.role === 'user'
+                  ? `PLAYER${oocLabel}`
+                  : `AI${oocLabel}${entry.model ? ` (${entry.model})` : ''}`;
+                return `[${entry.time}] ${speaker}:\n${entry.text}\n----------------------------------------`;
+              }).join('\n\n');
+
+          DOM.transcriptModal.classList.add('is-open');
+        }
+
+        function copyTranscript() {
+          navigator.clipboard.writeText(DOM.transcriptText.value)
+            .then(() => Toast.show('Complete chat log copied!', 'success'))
+            .catch(() => {
+              DOM.transcriptText.select();
+              document.execCommand('copy');
+              Toast.show('Complete chat log copied!', 'success');
+            });
+        }
+
+        function renderOocUi() {
+          const active = State.isOocMode;
+          const sendingChat = OpenRouter.getActiveKind() === 'chat';
+          DOM.oocBtn.classList.toggle('is-active', active);
+          DOM.oocBtn.setAttribute('aria-pressed', String(active));
+          DOM.userInput.classList.toggle('ooc-active', active);
+          DOM.userInput.placeholder = active
+            ? 'Ask OOC rules/scene question or give GM direction (state unchanged)...'
+            : 'Enter command, function, or action...';
+          if (!sendingChat) {
+            DOM.sendBtn.classList.toggle('ooc-mode', active);
+          }
+        }
+
+        function toggleOocMode() {
+          State.isOocMode = !State.isOocMode;
+          renderOocUi();
+          TokenMeter.scheduleRender();
+          Toast.show(
+            State.isOocMode
+              ? 'OOC Mode ON — Summary & Ledger will not change.'
+              : 'OOC Mode OFF — Back to in-character play.',
+            'info',
+            2000
+          );
+        }
+
+        function setSendingUi(sending) {
+          DOM.sendBtn.textContent = sending ? 'Cancel' : 'Send';
+          DOM.sendBtn.classList.toggle('cancel-mode', sending);
+          DOM.sendBtn.classList.toggle('ooc-mode', !sending && State.isOocMode);
+        }
+
+        async function handleSend() {
+          if (OpenRouter.getActiveKind() === 'chat') {
+            OpenRouter.cancelActive('chat');
+            return;
+          }
+          if (OpenRouter.isBusy()) {
+            Toast.show('Memory consolidation is currently running.', 'error', 3200);
+            return;
+          }
+
+          ledgerSaver.flush();
+
+          const promptText = DOM.userInput.value.trim();
+          const check = Validators.validateCredentials(State.apiKey, State.modelId, true);
+          if (!check.ok) {
+            toggleDrawer(true, true);
+            const targetInput = check.field === 'key' ? DOM.apiKeyInput : DOM.modelIdInput;
+            DrawerSections.revealElement(targetInput);
+            targetInput.focus();
+            Toast.show(check.error, 'error', 3600);
+            return;
+          }
+          if (!promptText) return;
+
+          setSendingUi(true);
+          const turnIsOoc = State.isOocMode;
+          DOM.userInput.value = '';
+          autoResizeInput();
+
+          const pendingUserBubble = Chat.appendBubble('user', promptText, null, true, turnIsOoc);
+          const streamingBubble = Chat.createStreamingBubble(turnIsOoc);
+
+          try {
+            const recentWindow = Chat.getSlidingWindow(CONFIG.SLIDING_WINDOW_TURNS, {
+              includeOoc: turnIsOoc
+            });
+            const { systemPrompt, userPayload } = turnIsOoc
+              ? OpenRouter.buildOocPrompts(State.ruleset, State.summary, State.ledger, recentWindow, promptText)
+              : OpenRouter.buildTurnPrompts(State.ruleset, State.summary, State.ledger, recentWindow, promptText);
+
+            const { parsedResult, usedModel } = await OpenRouter.executeManagedStream({
+              kind: 'chat',
+              modelId: State.modelId,
+              cleanKey: check.cleanKey,
+              systemPrompt,
+              userPayload,
+              pipLabel: promptText,
+              primaryKey: 'chat_response',
+              onProgress: (rawStream, activeModel) => {
+                streamingBubble.update(rawStream, activeModel);
+              }
+            });
+
+            const chatText = JsonRecovery.normalizeToText(parsedResult.chat_response);
+            if (!chatText) throw new Error('Model returned an empty chat_response.');
+
+            streamingBubble.finalize(chatText, usedModel);
+            Chat.record('user', promptText, null, turnIsOoc);
+            Chat.record('ai', chatText, usedModel, turnIsOoc);
+
+            if (!turnIsOoc) {
+              Docs.applyAiUpdate('summary', parsedResult.updated_summary);
+              Docs.applyAiUpdate('ledger', parsedResult.updated_ledger);
+            }
+            BackgroundPiP.completeRequest(chatText, usedModel);
+          } catch (error) {
+            streamingBubble.remove();
+            pendingUserBubble.remove();
+            DOM.userInput.value = promptText;
+            autoResizeInput();
+
+            const errMsg = error.isAbort
+              ? (error.abortReason === 'USER_CANCEL' ? 'Request canceled.' : `${error.message} Tap Send to retry.`)
+              : (error.message || 'Unknown error');
+
+            Chat.appendBubble('error', `Error communicating with OpenRouter: ${errMsg}`);
+            BackgroundPiP.failRequest(errMsg);
+          } finally {
+            setSendingUi(false);
+          }
+        }
+
+        function bindEvents() {
+          // Header controls
+          DOM.wakeBadge.addEventListener('click', WakeLock.cycleMode);
+          DOM.pipBtn.addEventListener('click', BackgroundPiP.togglePiP);
+          DOM.ledgerToggleBtn.addEventListener('click', () => togglePopout('ledger'));
+          DOM.notesToggleBtn.addEventListener('click', () => togglePopout('notes'));
+          $('drawer-toggle-btn').addEventListener('click', () => toggleDrawer());
+
+          // Pop-out controls & debounced auto-save
+          $('ledger-close-btn').addEventListener('click', () => togglePopout('ledger', false));
+          $('notes-close-btn').addEventListener('click', () => togglePopout('notes', false));
+          DOM.ledgerPopoutTextarea.addEventListener('input', ledgerSaver.schedule);
+          DOM.ledgerPopoutTextarea.addEventListener('blur', ledgerSaver.flush);
+          DOM.notesTextarea.addEventListener('input', notesSaver.schedule);
+          DOM.notesTextarea.addEventListener('blur', notesSaver.flush);
+
+          // Live Token Budget Meter & Setup Badge reactivity while editing drawer inputs
+          DOM.apiKeyInput.addEventListener('input', DrawerSections.refreshSetupBadge);
+          DOM.modelIdInput.addEventListener('input', DrawerSections.refreshSetupBadge);
+          DOM.rulesetInput.addEventListener('input', TokenMeter.scheduleRender);
+          DOM.summaryInput.addEventListener('input', TokenMeter.scheduleRender);
+          DOM.ledgerInput.addEventListener('input', TokenMeter.scheduleRender);
+
+          // Flush pending mobile edits on app switch / tab close
+          window.addEventListener('pagehide', flushAllPendingEdits);
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') flushAllPendingEdits();
+          });
+
+          // Input, OOC Toggle, Send & Keyboard shortcuts
+          DOM.oocBtn.addEventListener('click', toggleOocMode);
+          DOM.userInput.addEventListener('input', autoResizeInput);
+          DOM.userInput.addEventListener('keydown', e => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+              e.preventDefault();
+              if (!OpenRouter.isBusy()) handleSend();
+            }
+          });
+          DOM.sendBtn.addEventListener('click', handleSend);
+
+          document.addEventListener('keydown', e => {
+            if (e.key !== 'Escape') return;
+            if (DOM.consolidationModal.classList.contains('is-open')) {
+              Consolidator.closeModal();
+            } else if (DOM.transcriptModal.classList.contains('is-open')) {
+              DOM.transcriptModal.classList.remove('is-open');
+            } else if (DOM.drawer.classList.contains('is-open')) {
+              toggleDrawer(false);
+            } else if (DOM.ledgerPopout.classList.contains('is-open')) {
+              togglePopout('ledger', false);
+            } else if (DOM.notesPopout.classList.contains('is-open')) {
+              togglePopout('notes', false);
+            }
+          });
+
+          // Drawer controls (both sticky top Save & bottom Save) & delegated slot actions
+          $('drawer-top-save-btn').addEventListener('click', saveDrawerDocuments);
+          $('drawer-close-btn').addEventListener('click', () => toggleDrawer(false));
+          $('save-docs-btn').addEventListener('click', saveDrawerDocuments);
+          $('open-transcript-btn').addEventListener('click', openTranscriptModal);
+          $('clear-chat-btn').addEventListener('click', Chat.clearVisual);
+
+          DOM.drawer.addEventListener('click', e => {
+            const btn = e.target.closest('button[data-action]');
+            if (!btn) return;
+            const { action, doc, slot } = btn.dataset;
+            const idx = Number(slot);
+            if (action === 'restore-auto') Docs.restoreAutoSave(doc, idx);
+            else if (action === 'save-manual') Docs.saveManualSlot(doc, idx);
+            else if (action === 'load-manual') Docs.loadManualSlot(doc, idx);
+          });
+
+          // Transcript modal
+          $('copy-transcript-btn').addEventListener('click', copyTranscript);
+          $('close-transcript-btn').addEventListener('click', () => {
+            DOM.transcriptModal.classList.remove('is-open');
+          });
+        }
+
+        function init() {
+          Store.hydrate();
+          Docs.buildSlotGrids();
+          Docs.refreshSlotLabels();
+
+          DOM.apiKeyInput.value = State.apiKey;
+          DOM.modelIdInput.value = State.modelId;
+          DOM.rulesetInput.value = State.ruleset;
+          DOM.summaryInput.value = State.summary;
+          DOM.ledgerInput.value = State.ledger;
+          DOM.ledgerPopoutTextarea.value = State.ledger;
+          DOM.notesTextarea.value = State.notes;
+
+          Chat.renderInitial();
+          autoResizeInput();
+
+          BackgroundPiP.bind();
+          DrawerSections.bind();
+          DrawerSections.syncFromState();
+          WakeLock.bind(OpenRouter.isBusy);
+          Consolidator.bind();
+          Consolidator.renderDrawerSnapshot();
+          TokenMeter.renderNow();
+          renderOocUi();
+          bindEvents();
+          WakeLock.request();
+        }
+
+        return { init, toggleDrawer };
+      })();
+
+      window.addEventListener('DOMContentLoaded', UI.init);
+    })();
+  </script>
+</body>
+</html>
